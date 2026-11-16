@@ -1,0 +1,198 @@
+"""Application configuration read from the environment.
+
+No credential is ever hard-coded here. Every secret comes from the process
+environment or from an untracked ``.env`` file; ``.env.example`` documents the
+names with placeholder values only.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = BACKEND_DIR.parent
+
+# Values that are documented placeholders, not usable credentials.
+PLACEHOLDER_VALUES = frozenset(
+    {
+        "",
+        "api_di_groq",
+        "changeme",
+        "change-me",
+        "placeholder",
+        "your-key-here",
+        "your_key_here",
+        "your-anon-key",
+        "your-service-role-key",
+        "your-jwt-secret",
+        "todo",
+    }
+)
+
+
+def _is_real_secret(value: str | None) -> bool:
+    return (value or "").strip().lower() not in PLACEHOLDER_VALUES
+
+
+def _split_csv(value: str) -> list[str]:
+    return [item.strip() for item in (value or "").split(",") if item.strip()]
+
+
+class Settings(BaseSettings):
+    """Runtime configuration.
+
+    The service must be able to boot with no Supabase project configured: in
+    that state data endpoints answer ``503 supabase_not_configured`` instead of
+    crashing, and ``/health`` reports which dependencies are missing.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=(str(ROOT_DIR / ".env"), str(BACKEND_DIR / ".env")),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+        str_strip_whitespace=True,
+    )
+
+    # --- application -----------------------------------------------------
+    app_env: str = "local"
+    log_level: str = "INFO"
+    api_prefix: str = "/v1"
+    backend_cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    # --- Supabase --------------------------------------------------------
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    supabase_jwt_secret: str = ""
+    supabase_jwks_url: str = ""
+    supabase_storage_bucket: str = "cv-uploads"
+
+    # --- Authentication ---------------------------------------------------
+    # Optional secret for signing the local sign-up CAPTCHA. When empty, the
+    # service-role key is used as the signing key.
+    captcha_secret: str = ""
+    captcha_ttl_seconds: int = 600
+    # Where Supabase sends the user after verifying the email. The backend
+    # appends the signed pending-consent token and the email to this URL.
+    auth_confirm_redirect_url: str = "http://127.0.0.1:5173/auth/conferma"
+    # Stateless carrier for consents expressed before confirmation. Empty =
+    # CAPTCHA_SECRET, then SUPABASE_SERVICE_ROLE_KEY.
+    auth_pending_secret: str = ""
+    auth_pending_ttl_seconds: int = 7 * 24 * 60 * 60
+    auth_signup_admin_fallback: bool = False
+    auth_rate_limit_per_minute: int = 30
+    auth_rate_limit_window_seconds: int = 60
+
+    # --- LLM providers ---------------------------------------------------
+    llm_provider: str = "auto"  # auto | groq | gemini | fake
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+
+    # --- PDF Agent -------------------------------------------------------
+    pdf_agent_url: str = ""
+    pdf_agent_token: str = ""
+    pdf_agent_timeout_seconds: float = 60.0
+
+    # --- Job sources -----------------------------------------------------
+    sources_enabled: str = "arbeitnow,remotive"
+    source_timeout_seconds: float = 15.0
+    source_max_results: int = 40
+    source_rate_limit_per_minute: int = 12
+
+    # --- Orchestration ---------------------------------------------------
+    step_timeout_seconds: float = 120.0
+    step_max_attempts: int = 3
+    worker_poll_seconds: float = 5.0
+    idempotency_ttl_hours: int = 24
+    # "sync" executes a run inside the request; "worker" leaves it to the queue.
+    run_execution_mode: str = "sync"
+
+    # --- Email / candidature ---------------------------------------------
+    # SMTP keeps the feature provider-neutral: the user's own mailbox sends the
+    # application, and no third-party API key is required.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_security: str = "starttls"  # starttls | ssl | none
+    smtp_timeout_seconds: float = 20.0
+    mail_from: str = ""
+    mail_from_name: str = "ApplyMe"
+
+    # --- Uploads ---------------------------------------------------------
+    max_cv_bytes: int = 8 * 1024 * 1024
+
+    # --- Derived helpers -------------------------------------------------
+    @property
+    def cors_origins(self) -> list[str]:
+        return _split_csv(self.backend_cors_origins)
+
+    @property
+    def enabled_sources(self) -> list[str]:
+        return _split_csv(self.sources_enabled)
+
+    @property
+    def supabase_configured(self) -> bool:
+        return bool(self.supabase_url) and _is_real_secret(self.supabase_anon_key)
+
+    @property
+    def service_role_configured(self) -> bool:
+        return self.supabase_configured and _is_real_secret(self.supabase_service_role_key)
+
+    @property
+    def jwks_url(self) -> str:
+        if self.supabase_jwks_url:
+            return self.supabase_jwks_url
+        if not self.supabase_url:
+            return ""
+        return f"{self.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
+
+    @property
+    def supabase_issuer(self) -> str:
+        if not self.supabase_url:
+            return ""
+        return f"{self.supabase_url.rstrip('/')}/auth/v1"
+
+    @property
+    def groq_configured(self) -> bool:
+        return _is_real_secret(self.groq_api_key)
+
+    @property
+    def gemini_configured(self) -> bool:
+        return _is_real_secret(self.gemini_api_key)
+
+    @property
+    def pdf_agent_configured(self) -> bool:
+        return bool(self.pdf_agent_url)
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host and (self.mail_from or self.smtp_username))
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() in {"production", "prod"}
+
+    def missing_dependencies(self) -> list[str]:
+        missing: list[str] = []
+        if not self.supabase_configured:
+            missing.append("supabase")
+        if not self.service_role_configured:
+            missing.append("supabase_service_role")
+        if not self.groq_configured and self.llm_provider in {"auto", "groq"}:
+            missing.append("groq")
+        if not self.pdf_agent_configured:
+            missing.append("pdf_agent")
+        return missing
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

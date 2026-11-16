@@ -1,0 +1,44 @@
+https://github.com/joeyism/linkedin_scraper
+https://github.com/omkarcloud/indeed-scraper
+
+//ADD similar tool from github don't use APIs or other billed option
+
+// ===== ApplyMe / PDF_Agent — opzioni valutate (ricerca 13/11/2026) =====
+// Regola: solo open source, nessuna API a pagamento, nessun MCP locale richiesto.
+// Licenze lette su repo/PyPI a questa data; ricontrollare prima di adottare.
+
+// --- 1. Estrazione testo/layout (CV digitali: caso normale) ---
+https://github.com/jsvine/pdfplumber              // MIT - parole+coordinate, reading order, tabelle. BASE CONSIGLIATA
+https://github.com/py-pdf/pypdf                   // BSD-3 - pure python: merge/split/rotazione/metadati
+https://github.com/pdfminer/pdfminer.six          // MIT - estrazione grezza, fallback
+https://github.com/camelot-dev/camelot            // MIT - estrazione tabelle avanzata (opzionale)
+
+// --- 2. OCR (solo PDF scansionati o senza text layer) ---
+https://github.com/RapidAI/RapidOCR               // Apache-2.0 - ONNX CPU, pip su Windows, NO torch. OCR CONSIGLIATO
+https://github.com/ocrmypdf/OCRmyPDF              // MPL-2.0 - text layer sul PDF; su Windows richiede Tesseract+Ghostscript
+https://github.com/tesseract-ocr/tesseract        // Apache-2.0 - motore OCR di riferimento (CLI)
+
+// --- 3. Rendering anteprima e sicurezza del file ---
+https://github.com/pypdfium2-team/pypdfium2       // Apache-2.0/BSD-3 - pagina->PNG, alternativa ad AGPL PyMuPDF
+https://github.com/pikepdf/pikepdf                // MPL-2.0 - repair/sanitize: rimuove JS, OpenAction, allegati
+
+// --- 4. Generazione/reimpaginazione PDF da dati strutturati ---
+https://github.com/Kozea/WeasyPrint               // BSD-3 - HTML+CSS paged media -> PDF. SCELTA PRINCIPALE
+https://github.com/xhtml2pdf/xhtml2pdf            // Apache-2.0 - pure pip (ReportLab), Windows facile, CSS 2.1
+https://github.com/messense/typst-py              // Apache-2.0 - wheel self-contained, tipografia migliore
+https://github.com/typst/typst                    // Apache-2.0 - compilatore (CLI)
+https://github.com/tectonic-typesetting/tectonic  // MIT - LaTeX self-contained, nessuna install TeX completa
+https://github.com/python-openxml/python-docx     // MIT - output .docx modificabile dall'utente
+
+// --- 5. Parsing layout avanzato (tabelle, multicolonna, scansioni difficili) ---
+https://github.com/docling-project/docling        // MIT - layout+reading order+OCR in locale. OPZIONE PESANTE (torch)
+https://github.com/docling-project/docling-serve  // MIT - Docling come servizio REST in Docker
+https://github.com/datalab-to/marker              // Apache-2.0 il codice, MA pesi gratuiti solo sotto 5M$ ricavi
+
+// --- 6. Anteprima PDF nel frontend (utile all'agente UI) ---
+https://github.com/mozilla/pdf.js                 // Apache-2.0 - viewer PDF nel browser
+
+// --- 7. Valutati e SCARTATI (motivo) ---
+// https://github.com/ArtifexSoftware/pymupdf      // AGPL-3.0 o commerciale: non usabile in un prodotto chiuso
+// https://github.com/Stirling-Tools/Stirling-PDF  // MIT solo in parte: engine/ richiede licenza a pagamento in produzione
+// https://github.com/dothinking/pdf2docx          // MIT ma non mantenuto e dipende da PyMuPDF (AGPL)

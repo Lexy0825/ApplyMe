@@ -1,0 +1,109 @@
+"""FastAPI dependencies.
+
+Authentication yields a :class:`UserContext` built from a verified token; the
+identity used by every query and every orchestration write comes from there,
+never from the request body.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from app.agents.data import SupabaseAgentData
+from app.config import Settings, get_settings
+from app.core import errors
+from app.core.security import TokenVerifier, UserContext
+from app.db.supabase import SupabaseGateway
+from app.llm.factory import build_llm
+from app.orchestration.runner import Orchestrator
+from app.orchestration.store import SupabaseRunStore
+from app.sources.registry import build_registry
+
+bearer_scheme = HTTPBearer(
+    auto_error=False,
+    description="Supabase access token (Authorization: Bearer <jwt>).",
+)
+
+
+def settings_dep() -> Settings:
+    return get_settings()
+
+
+def auth_rate_limit(
+    request: Request,
+    settings: Annotated[Settings, Depends(settings_dep)],
+) -> None:
+    """Limit every public auth route by client IP."""
+    limiter = getattr(request.app.state, "auth_rate_limiter", None)
+    if limiter is None:
+        return
+    retry_after = limiter.hit(request.client.host if request.client else "unknown")
+    if retry_after is not None:
+        raise errors.ApiError(
+            429,
+            errors.RATE_LIMITED,
+            "Troppe richieste di autenticazione. Attendi e riprova.",
+            details={"retry_after_seconds": retry_after},
+        )
+
+
+def gateway(request: Request) -> SupabaseGateway:
+    return request.app.state.gateway
+
+
+def verifier(request: Request) -> TokenVerifier:
+    return request.app.state.verifier
+
+
+def require_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    token_verifier: Annotated[TokenVerifier, Depends(verifier)],
+) -> UserContext:
+    if credentials is None or not credentials.credentials:
+        raise errors.unauthorized("Missing bearer token.")
+    return token_verifier.verify(credentials.credentials)
+
+
+def user_client(
+    user: Annotated[UserContext, Depends(require_user)],
+    db: Annotated[SupabaseGateway, Depends(gateway)],
+) -> Any:
+    """PostgREST client carrying the user's JWT: RLS applies to every call."""
+    return db.for_user(user.token)
+
+
+def service_client(
+    db: Annotated[SupabaseGateway, Depends(gateway)],
+) -> Any:
+    """Service-role client for orchestration and catalogue writes."""
+    return db.service()
+
+
+def orchestrator(
+    user: Annotated[UserContext, Depends(require_user)],
+    db: Annotated[SupabaseGateway, Depends(gateway)],
+    settings: Annotated[Settings, Depends(settings_dep)],
+) -> Orchestrator:
+    client = db.service()
+    return Orchestrator(
+        settings=settings,
+        store=SupabaseRunStore(client, str(user.user_id)),
+        user_id=str(user.user_id),
+        llm=build_llm(settings),
+        data=SupabaseAgentData(client=client, user_id=str(user.user_id)),
+        sources=build_registry(settings),
+    )
+
+
+def execute_started_run(
+    run_orchestrator: Orchestrator, run: dict[str, Any], settings: Settings
+) -> dict[str, Any]:
+    """Run the plan now, or leave it for the worker when configured so."""
+    run_id = str(run["id"])
+    if (settings.run_execution_mode or "sync").lower() == "worker":
+        return run
+    run_orchestrator.execute(run_id)
+    return run_orchestrator.store.get_run(run_id) or run

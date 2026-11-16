@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "slug": "senior-product-designer-aurora",
+      "company_name": "Aurora Labs",
+      "title": "Senior Product Designer",
+      "description": "Design system e discovery per prodotti B2B.",
+      "remote": true,
+      "url": "https://www.arbeitnow.com/jobs/aurora-designer",
+      "location": "Berlin",
+      "created_at": 1762500000,
+      "salary": "65.000 - 80.000 EUR"
+    },
+    {
+      "slug": "backend-python-engineer",
+      "company_name": "Northwind",
+      "title": "Backend Python Engineer",
+      "description": "API FastAPI e Postgres.",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/northwind-backend",
+      "location": "München",
+      "created_at": 1762400000,
+      "salary": null
+    },
+    {
+      "slug": "untitled",
+      "company_name": "Broken",
+      "title": "   ",
+      "description": "riga senza titolo, va scartata",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/broken",
+      "location": "Köln",
+      "created_at": 1762300000,
+      "salary": null
+    }
+  ],
+  "links": { "next": null },
+  "meta": { "current_page": 1 }
+}

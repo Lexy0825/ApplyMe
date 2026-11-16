@@ -1,0 +1,107 @@
+"""Cover letter agent.
+
+Runs only against an *approved* CV version, and only after the user asked for
+it. The generated text is a draft the user must review and approve.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+from pydantic import BaseModel, Field, ValidationError
+
+from app.agents.base import AgentContext, AgentError, AgentResult, load_prompt
+from app.models.provenance import Provenance
+from app.orchestration.machine import guard_letter
+
+
+class _Letter(BaseModel):
+    content: str = Field(min_length=1, max_length=20_000)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class CoverLetterAgent:
+    name = "cover_letter"
+
+    def run(self, ctx: AgentContext, payload: dict[str, Any]) -> AgentResult:
+        started = time.perf_counter()
+        letter_id = payload.get("letter_id")
+        job_id = payload.get("job_id")
+        version_id = payload.get("cv_version_id")
+        if not letter_id or not job_id or not version_id:
+            raise AgentError(
+                "Cover letter needs letter_id, job_id and cv_version_id.", code="invalid_input"
+            )
+
+        job = ctx.data.get_job(str(job_id))
+        if not job:
+            raise AgentError("Job not found or not visible.", code="not_found")
+        version = ctx.data.get_cv_version(str(version_id))
+        if not version:
+            raise AgentError("CV version not found.", code="not_found")
+        # Raises approval_required when the CV has not been approved yet.
+        guard_letter(cv_version_status=version.get("status"))
+
+        user_prompt = json.dumps(
+            {
+                "cv": version.get("content") or {},
+                "job": {
+                    "title": job.get("title"),
+                    "company": job.get("company"),
+                    "location": job.get("location"),
+                    "description": (job.get("description") or "")[:6000],
+                },
+                "tone": payload.get("tone") or "professionale",
+                "notes": payload.get("extra_notes"),
+            },
+            ensure_ascii=False,
+        )
+        llm_result = ctx.llm.complete_json(
+            system=load_prompt("cover_letter"),
+            user=user_prompt,
+            schema_hint="cover_letter",
+            timeout=float(payload.get("timeout", 90)),
+        )
+        try:
+            letter = _Letter.model_validate(llm_result.content)
+        except ValidationError as exc:
+            raise AgentError(
+                "The model returned a letter in an unexpected shape.",
+                code="invalid_model_output",
+                transient=True,
+            ) from exc
+
+        warnings = list(letter.warnings)
+        if llm_result.is_mock:
+            warnings.append("Lettera demo (provider fake): non inviare.")
+        ctx.data.update_cover_letter(
+            str(letter_id),
+            content=letter.content,
+            warnings=warnings,
+            provider=llm_result.provider,
+            is_mock=llm_result.is_mock,
+        )
+
+        provenance = Provenance(
+            source=f"llm:{llm_result.provider}",
+            method="cover_letter",
+            url=job.get("url"),
+        )
+        return AgentResult(
+            agent=self.name,
+            output={
+                "letter_id": letter_id,
+                "job_id": job_id,
+                "cv_version_id": version_id,
+                "characters": len(letter.content),
+                "warnings": warnings,
+            },
+            warnings=warnings,
+            provenance=[provenance],
+            provider=llm_result.provider,
+            model=llm_result.model,
+            is_mock=llm_result.is_mock,
+            duration_ms=int((time.perf_counter() - started) * 1000),
+        )

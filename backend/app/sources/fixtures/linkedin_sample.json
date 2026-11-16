@@ -1,0 +1,25 @@
+{
+  "_note": "Dati demo fittizi per sviluppo UI. Nessun annuncio reale, nessuna azienda o persona reale. mode=fixture, verified=false.",
+  "jobs": [
+    {
+      "id": "linkedin-demo-001",
+      "title": "Senior Python Developer (demo)",
+      "company": "Impresa Demo Delta",
+      "location": "Italia (remoto)",
+      "remote": true,
+      "salary": "EUR 55.000 - 70.000 all'anno",
+      "posted_at": "2026-11-02",
+      "description": "Annuncio fittizio. Architetture a servizi, Python, PostgreSQL, code di messaggi, mentoring."
+    },
+    {
+      "id": "linkedin-demo-002",
+      "title": "Machine Learning Engineer (demo)",
+      "company": "Impresa Demo Epsilon",
+      "location": "Bologna, Italia",
+      "remote": false,
+      "salary": null,
+      "posted_at": "2026-10-21",
+      "description": "Annuncio fittizio. Modelli di ranking, valutazione offline, Python, scikit-learn."
+    }
+  ]
+}

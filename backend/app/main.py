@@ -1,0 +1,162 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app import __version__
+from app.api import (
+    compat,
+    routes_admin,
+    routes_applications,
+    routes_auth,
+    routes_cv,
+    routes_estimates,
+    routes_jobs,
+    routes_letters,
+    routes_matches,
+    routes_privacy,
+    routes_profiles,
+    routes_runs,
+    routes_search,
+    routes_sources,
+    routes_tailoring,
+)
+from app.api.handlers import register_exception_handlers
+from app.config import Settings, get_settings
+from app.core.rate_limit import SlidingWindowLimiter
+from app.core.security import TokenVerifier
+from app.db.supabase import SupabaseGateway
+from app.llm.factory import describe_llm
+from app.logging import configure_logging, get_logger
+from app.models.common import HealthResponse
+from app.sources.registry import build_registry
+
+logger = get_logger("app")
+
+DESCRIPTION = """
+ApplyMe backend — A2A2U orchestration for job search.
+
+* `user_id` always comes from a verified Supabase JWT, never from the payload.
+* Job listings are shared reference data; user data is protected by RLS.
+* Job listings expose only the salary stated by the source; cached estimates
+  live behind dedicated estimate endpoints with provenance and expiry.
+"""
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level)
+
+    app = FastAPI(
+        title="ApplyMe API",
+        version=__version__,
+        description=DESCRIPTION,
+        openapi_url="/openapi.json",
+        docs_url="/docs",
+        redoc_url=None,
+    )
+    app.state.settings = settings
+    app.state.gateway = SupabaseGateway(settings)
+    app.state.verifier = TokenVerifier(settings)
+    app.state.auth_rate_limiter = SlidingWindowLimiter(
+        settings.auth_rate_limit_per_minute,
+        settings.auth_rate_limit_window_seconds,
+    )
+
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"],
+        )
+
+    @app.middleware("http")
+    async def request_context(request: Request, call_next: Any):  # noqa: ANN001
+        request_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers["X-Request-Id"] = request_id
+        return response
+
+    register_exception_handlers(app)
+
+    prefix = settings.api_prefix.rstrip("/")
+    for module in (
+        routes_auth,
+        routes_profiles,
+        routes_sources,
+        routes_search,
+        routes_jobs,
+        routes_matches,
+        routes_cv,
+        routes_tailoring,
+        routes_letters,
+        routes_applications,
+        routes_runs,
+        routes_estimates,
+        routes_admin,
+        routes_privacy,
+    ):
+        app.include_router(module.router, prefix=prefix)
+    # `searches` lives in the search module but has its own prefix.
+    app.include_router(routes_search.searches_router, prefix=prefix)
+    # Compatibility surface for the existing frontend client.
+    app.include_router(compat.router)
+
+    @app.get("/health", response_model=HealthResponse, tags=["system"])
+    def health() -> HealthResponse:
+        provider, is_mock = describe_llm(settings)
+        dependencies = {
+            "supabase": settings.supabase_configured,
+            "supabase_service_role": settings.service_role_configured,
+            "auth": bool(settings.jwks_url or settings.supabase_jwt_secret),
+            "llm": not is_mock,
+            "pdf_agent": settings.pdf_agent_configured,
+            "sources": bool(settings.enabled_sources),
+        }
+        missing = settings.missing_dependencies()
+        return HealthResponse(
+            status="ok" if not missing else "degraded",
+            version=__version__,
+            environment=settings.app_env,
+            mock_mode=is_mock,
+            dependencies=dependencies,
+            missing=missing,
+        )
+
+    active_provider, active_is_mock = describe_llm(settings)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> JSONResponse:
+        return JSONResponse(
+            {
+                "name": "ApplyMe API",
+                "version": __version__,
+                "docs": "/docs",
+                "openapi": "/openapi.json",
+                "api": prefix,
+                "sources": build_registry(settings).ids(),
+                "llm": active_provider,
+            }
+        )
+
+    logger.info(
+        "app_created",
+        extra={
+            "environment": settings.app_env,
+            "api_prefix": prefix,
+            "mock_mode": active_is_mock,
+        },
+    )
+    return app
+
+
+app = create_app()

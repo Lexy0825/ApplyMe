@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f5f3f8;
+  --color-surface: #ffffff;
+  --color-ink: #27213b;
+  --color-ink-soft: #716b7f;
+  --color-rule: #e2deea;
+  --color-rule-strong: #c5bfd2;
+  --color-marker: #c9e65b;
+  --color-marker-soft: #f0f7d4;
+  --color-verified: #16836e;
+  --color-verified-soft: #dff3ed;
+  --color-alert: #cf5149;
+  --color-alert-soft: #fae6e3;
+  --color-pop: #6652d9;
+  --color-pop-soft: #ece8ff;
+  --color-coral: #e56c59;
+  --color-coral-soft: #fff0eb;
+
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button, input, select, textarea { font: inherit; }
+  button:not(:disabled), a, select { cursor: pointer; }
+
+  ::selection {
+    background-color: var(--color-marker);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid;
+    outline-color: var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer components {
+  .sheet {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-rule);
+    box-shadow: 0 8px 24px -22px rgba(39, 33, 59, 0.45);
+    border-radius: 14px;
+  }
+
+  .mark {
+    background-color: var(--color-marker-soft);
+    box-shadow: inset 0 -2px 0 var(--color-marker);
+  }
+
+  /* Tela leggera dell'anteprima CV: griglia di punti che sfuma nel foglio. */
+  .cv-canvas {
+    background-color: var(--color-paper);
+    background-image: radial-gradient(var(--color-rule) 1px, transparent 1px);
+    background-size: 14px 14px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  }
+
+  .estimate {
+    text-decoration-line: underline;
+    text-decoration-style: dashed;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--color-ink-soft);
+  }
+
+  .rule {
+    border-color: var(--color-rule);
+  }
+
+  /* Sulle superfici scure il focus usa l'evidenziatore per restare visibile. */
+  .on-dark :focus-visible {
+    outline-color: var(--color-marker);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

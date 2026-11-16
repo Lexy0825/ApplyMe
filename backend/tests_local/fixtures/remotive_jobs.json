@@ -1,0 +1,32 @@
+{
+  "0-legal-notice": "Job data provided by Remotive — attribution required.",
+  "job-count": 2,
+  "jobs": [
+    {
+      "id": 1901234,
+      "url": "https://remotive.com/remote-jobs/design/product-designer-1901234",
+      "title": "Product Designer",
+      "company_name": "Helios",
+      "company_logo": "",
+      "category": "Design",
+      "tags": ["figma", "design-system"],
+      "job_type": "full_time",
+      "publication_date": "2026-11-10T08:00:00",
+      "candidate_required_location": "Europe",
+      "salary": "$90,000 - $110,000",
+      "description": "Remote product design role."
+    },
+    {
+      "id": 1909999,
+      "url": "https://remotive.com/remote-jobs/design/untitled-1909999",
+      "title": "",
+      "company_name": "Broken",
+      "category": "Design",
+      "job_type": "full_time",
+      "publication_date": "2026-11-09T08:00:00",
+      "candidate_required_location": "Worldwide",
+      "salary": "",
+      "description": "senza titolo, va scartata"
+    }
+  ]
+}

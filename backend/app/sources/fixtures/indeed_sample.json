@@ -1,0 +1,35 @@
+{
+  "_note": "Dati demo fittizi per sviluppo UI. Nessun annuncio reale, nessuna azienda o persona reale. mode=fixture.",
+  "jobs": [
+    {
+      "id": "indeed-demo-001",
+      "title": "Backend Python Engineer (demo)",
+      "company": "Azienda Demo Alfa",
+      "location": "Milano, Italia",
+      "remote": true,
+      "salary": "EUR 45.000 - 60.000 all'anno",
+      "posted_at": "2026-11-01",
+      "description": "Annuncio fittizio. Python, FastAPI, PostgreSQL, Docker. Team distribuito, due giorni in ufficio al mese."
+    },
+    {
+      "id": "indeed-demo-002",
+      "title": "Data Engineer (demo)",
+      "company": "Azienda Demo Beta",
+      "location": "Roma, Italia",
+      "remote": false,
+      "salary": "EUR 40.000 - 52.000 all'anno",
+      "posted_at": "2026-10-26",
+      "description": "Annuncio fittizio. Pipeline dati, SQL, Airflow, Python. Contratto a tempo indeterminato."
+    },
+    {
+      "id": "indeed-demo-003",
+      "title": "Full Stack Developer (demo)",
+      "company": "Azienda Demo Gamma",
+      "location": "Torino, Italia",
+      "remote": true,
+      "salary": null,
+      "posted_at": "2026-11-05",
+      "description": "Annuncio fittizio. React, TypeScript, Node.js, API REST. Stipendio non indicato nella fonte."
+    }
+  ]
+}

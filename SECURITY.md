@@ -125,6 +125,11 @@ Restano scoperti gli host che non leggono i file: GitHub Pages non consente
 header personalizzati, nginx e IIS vanno configurati sul server, `vite preview`
 ignora `_headers` e serve il sito senza questi header.
 
+Per GitHub Pages esiste `npm run build:pages`: usa la base `/ApplyMe/`, scrive
+`404.html` (fallback delle route gestite dal BrowserRouter) e `.nojekyll`, e non
+emette `_headers`/`.htaccess`, che quell'host ignora. Il sito su GitHub Pages
+non ha header HTTP di sicurezza: resta valida solo la CSP nel meta tag.
+
 ## Dipendenze e audit
 
 `npm audit` segnala 5 vulnerabilità `high` su frontend e portale aziende, tutte

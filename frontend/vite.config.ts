@@ -1,3 +1,5 @@
+import { copyFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -67,7 +69,7 @@ function htaccessFile(headers: [string, string][]): string {
   ].join("\n");
 }
 
-function securityHeaders(csp: string): Plugin {
+function securityHeaders(csp: string, pages = false): Plugin {
   return {
     name: "applyme-security-headers",
     apply: "build",
@@ -82,9 +84,19 @@ function securityHeaders(csp: string): Plugin {
       );
     },
     generateBundle() {
+      if (pages) return;
       const headers = staticHeaders(csp);
       this.emitFile({ type: "asset", fileName: "_headers", source: headersFile(headers) });
       this.emitFile({ type: "asset", fileName: ".htaccess", source: htaccessFile(headers) });
+    },
+    writeBundle(options) {
+      if (!pages) return;
+      // GitHub Pages non riscrive le route lato server: le URL del
+      // BrowserRouter ricadono su 404.html, che è la stessa app. `.nojekyll`
+      // evita che Jekyll scarti `assets`.
+      const dir = options.dir ?? "dist";
+      copyFileSync(join(dir, "index.html"), join(dir, "404.html"));
+      writeFileSync(join(dir, ".nojekyll"), "");
     },
   };
 }
@@ -94,7 +106,11 @@ export default defineConfig(({ mode }) => {
   return {
     // Build statico per GitHub Pages: base path dedicato, dev resta su "/".
     base: mode === "gh-pages" ? "/ApplyMe/" : "/",
-    plugins: [react(), tailwindcss(), securityHeaders(buildCsp(env.VITE_API_BASE_URL))],
+    plugins: [
+      react(),
+      tailwindcss(),
+      securityHeaders(buildCsp(env.VITE_API_BASE_URL), mode === "gh-pages"),
+    ],
     build: { sourcemap: false },
     server: {
       host: "127.0.0.1",

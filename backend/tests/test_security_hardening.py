@@ -7,14 +7,17 @@ from uuid import uuid4
 
 import jwt
 import pytest
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
 
+from app.api.deps import require_user
 from app.api.routes_cv import _validated_pdf
 from app.config import Settings
 from app.core.captcha import issue_captcha, verify_captcha
 from app.core.errors import ApiError
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import TokenVerifier
+from app.core.token_revocation import clear_revocations, revoke_token
 from app.core.urls import normalize_external_url
 from app.models.profiles import ProfileUpsert
 
@@ -91,6 +94,28 @@ def test_jwt_rejects_algorithms_outside_the_allowlist() -> None:
     with pytest.raises(ApiError) as error:
         verifier.verify(unsupported)
     assert error.value.status_code == 401
+
+
+def test_revoked_access_token_is_rejected() -> None:
+    secret = "test-jwt-secret-that-is-at-least-32-bytes-long"
+    verifier = TokenVerifier(_settings(supabase_jwt_secret=secret))
+    now = int(time.time())
+    claims = {
+        "sub": str(uuid4()),
+        "aud": "authenticated",
+        "role": "authenticated",
+        "exp": now + 60,
+    }
+    token = jwt.encode(claims, secret, algorithm="HS256")
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+
+    clear_revocations()
+    assert require_user(credentials, verifier).claims["sub"] == claims["sub"]
+    revoke_token(token, now + 60)
+    with pytest.raises(ApiError) as error:
+        require_user(credentials, verifier)
+    assert error.value.status_code == 401
+    clear_revocations()
 
 
 def test_upload_rejects_non_pdf_bytes_and_oversized_files() -> None:

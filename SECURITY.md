@@ -21,6 +21,13 @@ servono un limiter condiviso (Redis) davanti al servizio. I limiti proteggono
 soprattutto le operazioni costose: ricerca, tailoring, lettere, parsing PDF e
 invio candidature.
 
+## Logout e access token
+
+Il logout revoca la sessione Supabase e inserisce l'access token in una denylist
+in-process fino alla sua scadenza. Senza questa denylist un JWT già emesso
+resterebbe valido fino a `exp`. La denylist è locale al processo: con più istanze
+API va sostituita con uno store condiviso (Redis) per propagare la revoca.
+
 ## Dati dei visitatori
 
 Il tutorial usa un UUID casuale in `localStorage` e un flag di completamento.

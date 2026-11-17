@@ -16,6 +16,7 @@ from app.agents.data import SupabaseAgentData
 from app.config import Settings, get_settings
 from app.core import errors
 from app.core.security import TokenVerifier, UserContext
+from app.core.token_revocation import is_revoked
 from app.db.supabase import SupabaseGateway
 from app.llm.factory import build_llm
 from app.orchestration.runner import Orchestrator
@@ -64,6 +65,8 @@ def require_user(
 ) -> UserContext:
     if credentials is None or not credentials.credentials:
         raise errors.unauthorized("Missing bearer token.")
+    if is_revoked(credentials.credentials):
+        raise errors.unauthorized("Sessione revocata.")
     return token_verifier.verify(credentials.credentials)
 
 

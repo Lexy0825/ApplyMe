@@ -15,6 +15,7 @@ from app.api.deps import auth_rate_limit, gateway, require_user, settings_dep
 from app.config import Settings
 from app.core import errors
 from app.core.captcha import issue_captcha, verify_captcha
+from app.core.token_revocation import revoke_token
 from app.db.supabase import SupabaseGateway
 from app.integrations.supabase_auth import SupabaseAuthService
 from app.models.auth import (
@@ -132,6 +133,7 @@ def logout(
     db: Annotated[SupabaseGateway, Depends(gateway)],
 ) -> Response:
     SupabaseAuthService(settings, db).sign_out(user.token)
+    revoke_token(user.token, float(user.claims.get("exp") or 0))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

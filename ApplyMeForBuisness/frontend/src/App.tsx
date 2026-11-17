@@ -1,0 +1,36 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import AppShell from "./components/AppShell";
+import Protected from "./components/Protected";
+import PublicShell from "./components/PublicShell";
+import Admin from "./pages/Admin";
+import Confirm from "./pages/Confirm";
+import Dashboard from "./pages/Dashboard";
+import JobDetail from "./pages/JobDetail";
+import JobNew from "./pages/JobNew";
+import Landing from "./pages/Landing";
+import Login from "./pages/Login";
+import Onboarding from "./pages/Onboarding";
+import Signup from "./pages/Signup";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<PublicShell />}>
+        <Route path="/" element={<Landing />} />
+        <Route path="/accedi" element={<Login />} />
+        <Route path="/iscriviti" element={<Signup />} />
+        <Route path="/conferma" element={<Confirm />} />
+      </Route>
+      <Route element={<Protected />}>
+        <Route element={<AppShell />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/annunci/nuovo" element={<JobNew />} />
+          <Route path="/annunci/:id" element={<JobDetail />} />
+          <Route path="/admin" element={<Admin />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

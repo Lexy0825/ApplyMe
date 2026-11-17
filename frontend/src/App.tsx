@@ -1,23 +1,25 @@
-import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { CookieBanner } from "./components/CookieBanner";
 import { EmptyState } from "./components/EmptyState";
+import { TourHost } from "./components/TourHost";
 import { useAuth } from "./lib/auth";
-import Accedi from "./pages/Accedi";
-import AnnuncioDettaglio from "./pages/AnnuncioDettaglio";
-import Benvenuto from "./pages/Benvenuto";
-import Applicazioni from "./pages/Applicazioni";
-import CV from "./pages/CV";
-import ConfermaAccount from "./pages/ConfermaAccount";
-import ConfermaEmail from "./pages/ConfermaEmail";
-import Impostazioni from "./pages/Impostazioni";
-import Iscriviti from "./pages/Iscriviti";
-import Landing from "./pages/Landing";
-import Lettera from "./pages/Lettera";
-import Profilo from "./pages/Profilo";
-import Ricerca from "./pages/Ricerca";
-import Tailoring from "./pages/Tailoring";
+
+const Accedi = lazy(() => import("./pages/Accedi"));
+const AnnuncioDettaglio = lazy(() => import("./pages/AnnuncioDettaglio"));
+const Benvenuto = lazy(() => import("./pages/Benvenuto"));
+const Applicazioni = lazy(() => import("./pages/Applicazioni"));
+const CV = lazy(() => import("./pages/CV"));
+const ConfermaAccount = lazy(() => import("./pages/ConfermaAccount"));
+const ConfermaEmail = lazy(() => import("./pages/ConfermaEmail"));
+const Impostazioni = lazy(() => import("./pages/Impostazioni"));
+const Iscriviti = lazy(() => import("./pages/Iscriviti"));
+const Landing = lazy(() => import("./pages/Landing"));
+const Lettera = lazy(() => import("./pages/Lettera"));
+const Profilo = lazy(() => import("./pages/Profilo"));
+const Ricerca = lazy(() => import("./pages/Ricerca"));
+const Tailoring = lazy(() => import("./pages/Tailoring"));
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session } = useAuth();
@@ -26,58 +28,69 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return children;
 }
 
+function RouteFallback() {
+  return (
+    <div className="mx-auto max-w-[1180px] px-4 py-12 text-[13px] text-ink-soft" role="status">
+      Caricamento…
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <>
-      <Routes>
-        <Route index element={<Landing />} />
-        <Route path="accedi" element={<Accedi />} />
-        <Route path="iscriviti" element={<Iscriviti />} />
-        <Route path="conferma-email" element={<ConfermaEmail />} />
-        <Route path="auth/conferma" element={<ConfermaAccount />} />
-        <Route
-          path="benvenuto"
-          element={
-            <RequireAuth>
-              <Benvenuto />
-            </RequireAuth>
-          }
-        />
-        <Route
-          element={
-            <RequireAuth>
-              <AppShell />
-            </RequireAuth>
-          }
-        >
-          <Route path="profilo" element={<Profilo />} />
-          <Route path="cv" element={<CV />} />
-          <Route path="ricerca" element={<Ricerca />} />
-          <Route path="annunci/:jobId" element={<AnnuncioDettaglio />} />
-          <Route path="tailoring/:jobId" element={<Tailoring />} />
-          <Route path="lettera/:jobId" element={<Lettera />} />
-          <Route path="applicazioni" element={<Applicazioni />} />
-          <Route path="impostazioni" element={<Impostazioni />} />
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route index element={<Landing />} />
+          <Route path="accedi" element={<Accedi />} />
+          <Route path="iscriviti" element={<Iscriviti />} />
+          <Route path="conferma-email" element={<ConfermaEmail />} />
+          <Route path="auth/conferma" element={<ConfermaAccount />} />
           <Route
-            path="*"
+            path="benvenuto"
             element={
-              <EmptyState
-                title="Pagina non trovata"
-                description="Controlla l’indirizzo oppure torna al tuo profilo."
-                action={
-                  <a
-                    href="/profilo"
-                    className="inline-flex h-10 items-center justify-center rounded-lg bg-pop px-4 text-sm font-semibold text-white"
-                  >
-                    Torna al profilo
-                  </a>
-                }
-              />
+              <RequireAuth>
+                <Benvenuto />
+              </RequireAuth>
             }
           />
-        </Route>
-      </Routes>
+          <Route
+            element={
+              <RequireAuth>
+                <AppShell />
+              </RequireAuth>
+            }
+          >
+            <Route path="profilo" element={<Profilo />} />
+            <Route path="cv" element={<CV />} />
+            <Route path="ricerca" element={<Ricerca />} />
+            <Route path="annunci/:jobId" element={<AnnuncioDettaglio />} />
+            <Route path="tailoring/:jobId" element={<Tailoring />} />
+            <Route path="lettera/:jobId" element={<Lettera />} />
+            <Route path="applicazioni" element={<Applicazioni />} />
+            <Route path="impostazioni" element={<Impostazioni />} />
+            <Route
+              path="*"
+              element={
+                <EmptyState
+                  title="Pagina non trovata"
+                  description="Controlla l’indirizzo oppure torna al tuo profilo."
+                  action={
+                    <Link
+                      to="/profilo"
+                      className="inline-flex h-10 items-center justify-center rounded-lg bg-pop px-4 text-sm font-semibold text-white"
+                    >
+                      Torna al profilo
+                    </Link>
+                  }
+                />
+              }
+            />
+          </Route>
+        </Routes>
+      </Suspense>
       <CookieBanner />
+      <TourHost />
     </>
   );
 }

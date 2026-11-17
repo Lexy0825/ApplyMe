@@ -63,7 +63,7 @@ export default function CV() {
         />
       ) : selected ? (
         <div className="grid gap-10 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <div>
+          <div data-tour="cv-list">
             <h2 className="font-sans text-[13px] font-semibold">Versioni disponibili</h2>
             <p className="mt-1 text-[12px] text-ink-soft">La versione aperta è evidenziata.</p>
             <ul className="mt-4 space-y-2">
@@ -98,7 +98,7 @@ export default function CV() {
 
           </div>
 
-          <div>
+          <div data-tour="cv-preview">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-[22px]">{selected.label}</h2>

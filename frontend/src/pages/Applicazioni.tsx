@@ -43,7 +43,10 @@ export default function Applicazioni() {
       ) : null}
 
       {!error ? (
-        <div className="mb-6 flex flex-wrap gap-x-8 gap-y-2 border-y border-rule py-4 text-[13px]">
+        <div
+          data-tour="applications"
+          className="mb-6 flex flex-wrap gap-x-8 gap-y-2 border-y border-rule py-4 text-[13px]"
+        >
           <p>
             <span className="font-medium tabular-nums">{total}</span>{" "}
             <span className="text-ink-soft">in archivio</span>

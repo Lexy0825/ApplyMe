@@ -3,6 +3,7 @@ import { Cookie } from "lucide-react";
 import { Button } from "./Button";
 
 const STORAGE_KEY = "applyme:cookie-consent";
+export const COOKIE_CHANGE_EVENT = "applyme:cookie-change";
 
 interface CookieChoice {
   necessary: boolean;
@@ -37,6 +38,7 @@ export function CookieBanner() {
       return;
     }
     setVisible(false);
+    window.dispatchEvent(new Event(COOKIE_CHANGE_EVENT));
   }
 
   if (!visible) return null;

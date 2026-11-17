@@ -7,6 +7,7 @@ import { Note } from "../components/Note";
 import { PageHeader } from "../components/PageHeader";
 import { savedFilters, sourceOptions } from "../mocks/data";
 import { cn } from "../lib/cn";
+import { resetTour, TOUR_RESTART_EVENT } from "../lib/visitor";
 import type { SourceOption } from "../types";
 
 function Switch({
@@ -56,10 +57,12 @@ export default function Impostazioni() {
 
   return (
     <>
-      <PageHeader
-        title="Impostazioni"
-        description="Personalizza le fonti e le ricerche."
-      />
+      <div data-tour="settings">
+        <PageHeader
+          title="Impostazioni"
+          description="Personalizza le fonti e le ricerche."
+        />
+      </div>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-10">
@@ -178,6 +181,26 @@ export default function Impostazioni() {
                 Il CV, i link e le lettere restano modificabili dal tuo profilo.
               </p>
             </div>
+          </section>
+
+          <section aria-labelledby="tour-title" className="border-t border-rule pt-8">
+            <h2 id="tour-title" className="text-[20px]">
+              Tutorial
+            </h2>
+            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-ink-soft">
+              Rivedi il percorso guidato su profilo, ricerca, CV e candidature. Puoi saltarlo in
+              qualsiasi momento; non viene mostrato di nuovo da solo.
+            </p>
+            <Button
+              variant="secondary"
+              className="mt-4"
+              onClick={() => {
+                resetTour("app");
+                window.dispatchEvent(new Event(TOUR_RESTART_EVENT));
+              }}
+            >
+              Rivedi il tutorial
+            </Button>
           </section>
 
           <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-6">

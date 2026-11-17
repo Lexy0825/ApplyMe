@@ -8,11 +8,12 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { cn } from "../lib/cn";
+import { PalettePicker } from "./PalettePicker";
 import { Sheet } from "./Sheet";
 
 interface NavItem {
@@ -34,7 +35,7 @@ function Account({ onDone }: { onDone?: () => void }) {
   const navigate = useNavigate();
 
   function handleSignOut() {
-    signOut();
+    void signOut();
     onDone?.();
     navigate("/", { replace: true });
   }
@@ -58,31 +59,24 @@ function Account({ onDone }: { onDone?: () => void }) {
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav aria-label="Sezioni principali" className="space-y-1">
+    <nav aria-label="Sezioni principali" className="space-y-0.5">
       {navItems.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           onClick={onNavigate}
+          data-tour={`nav-${item.to.slice(1)}`}
           className={({ isActive }) =>
             cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors",
               isActive
-                ? "bg-marker text-ink"
+                ? "bg-pop text-paper"
                 : "text-paper/70 hover:bg-paper/10 hover:text-paper",
             )
           }
         >
-          {({ isActive }) => (
-            <>
-              <span
-                aria-hidden
-                className={cn("h-4 w-[3px] rounded-full", isActive ? "bg-ink" : "bg-transparent")}
-              />
-              <item.icon size={17} aria-hidden />
-              <span>{item.label}</span>
-            </>
-          )}
+          <item.icon size={17} aria-hidden />
+          <span>{item.label}</span>
         </NavLink>
       ))}
     </nav>
@@ -122,6 +116,15 @@ function FirstRunRedirect() {
 
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const firstPath = useRef(location.pathname);
+
+  useEffect(() => {
+    if (firstPath.current === location.pathname) return;
+    firstPath.current = location.pathname;
+    mainRef.current?.focus();
+  }, [location.pathname]);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
@@ -133,14 +136,15 @@ export function AppShell() {
         Vai al contenuto
       </a>
 
-      <aside className="on-dark sticky top-0 hidden h-dvh flex-col justify-between bg-ink px-3 py-6 lg:flex">
+      <aside className="on-dark sticky top-0 hidden h-dvh flex-col justify-between gap-8 overflow-y-auto bg-ink px-3 py-6 lg:flex">
         <div>
           <Link to="/profilo" className="block rounded-[3px] px-3">
-            <span className="font-sans text-[26px] font-bold tracking-tight text-paper">ApplyMe<span className="text-marker">.</span></span>
+            <span className="font-sans text-[24px] font-bold tracking-tight text-paper">ApplyMe<span className="text-marker">.</span></span>
           </Link>
-          <div className="mt-8">
+          <div className="mt-7">
             <Navigation />
           </div>
+          <PalettePicker className="mt-6 border-t border-paper/10 px-2 pt-5" />
         </div>
         <Account />
       </aside>
@@ -148,7 +152,7 @@ export function AppShell() {
       <div className="lg:hidden">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-rule bg-paper px-4">
           <Link to="/profilo" className="flex items-baseline gap-2">
-            <span className="font-sans text-[22px] font-bold tracking-tight">ApplyMe<span className="text-pop">.</span></span>
+            <span className="font-sans text-[22px] font-bold tracking-tight">ApplyMe<span className="text-marker">.</span></span>
           </Link>
           <div className="flex items-center gap-3">
             <button
@@ -163,13 +167,19 @@ export function AppShell() {
         </header>
         <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Menu principale">
           <Navigation onNavigate={() => setMenuOpen(false)} />
+          <PalettePicker className="mt-6 border-t border-paper/10 pt-5" />
           <div className="mt-8">
             <Account onDone={() => setMenuOpen(false)} />
           </div>
         </Sheet>
       </div>
 
-      <main id="contenuto" className="min-w-0 px-4 py-8 sm:px-8 lg:px-12 lg:py-12 xl:px-16">
+      <main
+        ref={mainRef}
+        id="contenuto"
+        tabIndex={-1}
+        className="min-w-0 px-4 py-8 outline-none sm:px-8 lg:px-12 lg:py-12 xl:px-16"
+      >
         <div className="mx-auto w-full max-w-[1180px]">
           <Outlet />
         </div>

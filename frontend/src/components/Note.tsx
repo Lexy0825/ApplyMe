@@ -29,7 +29,8 @@ export function Note({
   return (
     <div
       className={cn("flex gap-3 rounded-xl border p-4", styles[tone])}
-      role={tone === "error" ? "alert" : undefined}
+      role={tone === "error" ? "alert" : "status"}
+      aria-live={tone === "error" ? "assertive" : "polite"}
     >
       <Icon
         size={17}
@@ -37,9 +38,9 @@ export function Note({
         aria-hidden
       />
       <div className="min-w-0">
-        <p className="text-[13px] font-semibold text-ink">{title}</p>
+        <p className="text-[14px] font-semibold text-ink">{title}</p>
         {children ? (
-          <div className="mt-1 text-[13px] leading-relaxed text-ink-soft">{children}</div>
+          <div className="mt-1 text-[14px] leading-[1.6] text-ink-soft">{children}</div>
         ) : null}
       </div>
     </div>

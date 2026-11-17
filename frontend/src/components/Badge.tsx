@@ -4,12 +4,13 @@ import type { ApplicationStatus, CvVersionStatus } from "../types";
 
 type Tone = "neutral" | "marker" | "verified" | "alert" | "ink";
 
+// I colori dei badge sono fissi: non seguono la palette del sito.
 const tones: Record<Tone, string> = {
   neutral: "border-rule bg-surface text-ink-soft",
-  marker: "border-marker bg-marker-soft text-ink",
+  marker: "border-marker bg-marker-soft text-[#27213b]",
   verified: "border-verified/30 bg-verified-soft text-verified",
   alert: "border-alert/30 bg-alert-soft text-alert",
-  ink: "border-pop bg-pop text-white",
+  ink: "border-stamp bg-stamp text-white",
 };
 
 export function Badge({

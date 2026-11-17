@@ -8,20 +8,23 @@ export function Field({
   label,
   htmlFor,
   hint,
+  footer,
   children,
 }: {
   label: string;
   htmlFor: string;
   hint?: string;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-[13px] font-medium text-ink">
+      <label htmlFor={htmlFor} className="block text-[14px] font-medium text-ink">
         {label}
       </label>
       {children}
-      {hint ? <p className="text-[12px] leading-relaxed text-ink-soft">{hint}</p> : null}
+      {hint ? <p className="text-[13px] leading-relaxed text-ink-soft">{hint}</p> : null}
+      {footer}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { workModeLabel } from "../lib/format";
 import type { Job } from "../types";
 
+// Tag con gli stessi colori fissi dei badge: restano uguali su ogni palette.
 const TAG_CLASSES = [
-  "border-pop/30 bg-pop-soft text-pop",
+  "border-stamp/30 bg-stamp-soft text-stamp",
   "border-verified/30 bg-verified-soft text-verified",
-  "border-marker bg-marker-soft text-ink",
+  "border-marker bg-marker-soft text-[#27213b]",
   "border-coral/30 bg-coral-soft text-[#a84637]",
   "border-rule-strong bg-paper text-ink-soft",
 ];

@@ -1,16 +1,17 @@
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "../lib/cn";
 
-type Variant = "primary" | "secondary" | "ghost";
+type Variant = "primary" | "secondary" | "ghost" | "inverse";
 type Size = "sm" | "md";
 
 const base =
   "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-pop text-white hover:bg-[#5140bd]",
+  primary: "bg-pop text-white hover:bg-pop-hover",
   secondary: "border border-rule-strong bg-surface text-ink hover:border-pop hover:bg-pop-soft",
   ghost: "text-ink hover:bg-pop-soft",
+  inverse: "bg-paper text-ink hover:bg-surface",
 };
 
 const sizes: Record<Size, string> = {

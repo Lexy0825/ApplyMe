@@ -1,32 +1,122 @@
 @import "tailwindcss";
 
+/*
+  Due gruppi di colori.
+
+  1. Fissi: badge, evidenziatore (marker), stati semantici. Non cambiano quando
+     si cambia palette, così i badge restano identici su ogni stile.
+  2. Dalla palette attiva: --p-canvas, --p-ink, --p-accent sono gli unici tre
+     colori scelti a mano (vedi src/lib/palettes.ts). Tutto il resto è derivato.
+*/
 @theme {
-  --color-paper: #f5f3f8;
-  --color-surface: #ffffff;
-  --color-ink: #27213b;
-  --color-ink-soft: #716b7f;
-  --color-rule: #e2deea;
-  --color-rule-strong: #c5bfd2;
   --color-marker: #c9e65b;
   --color-marker-soft: #f0f7d4;
   --color-verified: #16836e;
   --color-verified-soft: #dff3ed;
   --color-alert: #cf5149;
   --color-alert-soft: #fae6e3;
-  --color-pop: #6652d9;
-  --color-pop-soft: #ece8ff;
   --color-coral: #e56c59;
   --color-coral-soft: #fff0eb;
+  --color-stamp: #6652d9;
+  --color-stamp-soft: #ece8ff;
+
+  --color-paper: var(--p-canvas);
+  --color-surface: color-mix(in oklab, var(--p-canvas) 68%, white);
+  --color-ink: var(--p-ink);
+  --color-ink-soft: color-mix(in oklab, var(--p-ink) 60%, var(--p-canvas));
+  --color-rule: color-mix(in oklab, var(--p-ink) 14%, var(--p-canvas));
+  --color-rule-strong: color-mix(in oklab, var(--p-ink) 28%, var(--p-canvas));
+  --color-pop: var(--p-accent);
+  --color-pop-soft: color-mix(in oklab, var(--p-accent) 9%, var(--p-canvas));
+  --color-pop-hover: color-mix(in oklab, var(--p-accent) 82%, black);
 
   --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Palette predefinita: Gesso. Le altre arrivano da src/lib/palettes.ts. */
+:root {
+  --p-canvas: #f2f2ef;
+  --p-ink: #1b1c1a;
+  --p-accent: #3a4358;
+}
+
+html[data-palette="carta"] {
+  --p-canvas: #f6f1e7;
+  --p-ink: #211c15;
+  --p-accent: #2f5a4b;
+}
+
+html[data-palette="nebbia"] {
+  --p-canvas: #eef1f4;
+  --p-ink: #161b21;
+  --p-accent: #2c5b86;
+}
+
+html[data-palette="salvia"] {
+  --p-canvas: #edf1e7;
+  --p-ink: #1b211a;
+  --p-accent: #46652e;
+}
+
+html[data-palette="caffe"] {
+  --p-canvas: #f4ede3;
+  --p-ink: #221a13;
+  --p-accent: #8a4526;
+}
+
+html[data-palette="prugna"] {
+  --p-canvas: #f4eef6;
+  --p-ink: #201626;
+  --p-accent: #6a3572;
+}
+
+html[data-palette="senape"] {
+  --p-canvas: #f7f1df;
+  --p-ink: #211b10;
+  --p-accent: #7c5a0f;
+}
+
+html[data-palette="bordeaux"] {
+  --p-canvas: #f6edec;
+  --p-ink: #1f1516;
+  --p-accent: #7c2b39;
+}
+
+html[data-palette="menta"] {
+  --p-canvas: #ebf2ee;
+  --p-ink: #14211d;
+  --p-accent: #1e6157;
+}
+
+html[data-palette="lavanda"] {
+  --p-canvas: #f1eff7;
+  --p-ink: #1a1826;
+  --p-accent: #4a3e86;
+}
+
+html[data-palette="oceano"] {
+  --p-canvas: #eef3f4;
+  --p-ink: #101c22;
+  --p-accent: #0f5a6d;
+}
+
+html[data-palette="indaco"] {
+  --p-canvas: #f0f1f7;
+  --p-ink: #17182a;
+  --p-accent: #343d8f;
+}
+
 @layer base {
+  html {
+    background-color: var(--color-paper);
+  }
+
   body {
     background-color: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -35,13 +125,13 @@
   button:not(:disabled), a, select { cursor: pointer; }
 
   ::selection {
-    background-color: var(--color-marker);
-    color: var(--color-ink);
+    background-color: var(--color-pop);
+    color: var(--color-paper);
   }
 
   :focus-visible {
     outline: 2px solid;
-    outline-color: var(--color-ink);
+    outline-color: var(--color-pop);
     outline-offset: 2px;
   }
 
@@ -50,7 +140,7 @@
   h3 {
     font-family: var(--font-serif);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
 }
 
@@ -58,10 +148,11 @@
   .sheet {
     background-color: var(--color-surface);
     border: 1px solid var(--color-rule);
-    box-shadow: 0 8px 24px -22px rgba(39, 33, 59, 0.45);
+    box-shadow: 0 8px 24px -22px rgba(0, 0, 0, 0.4);
     border-radius: 14px;
   }
 
+  /* Evidenziatore: colore fisso, è la firma del prodotto sulle modifiche al CV. */
   .mark {
     background-color: var(--color-marker-soft);
     box-shadow: inset 0 -2px 0 var(--color-marker);
@@ -88,9 +179,61 @@
     border-color: var(--color-rule);
   }
 
-  /* Sulle superfici scure il focus usa l'evidenziatore per restare visibile. */
+  /* Sulle superfici scure il focus usa il colore del foglio per restare visibile. */
   .on-dark :focus-visible {
-    outline-color: var(--color-marker);
+    outline-color: var(--color-paper);
+  }
+}
+
+/*
+  Landing: le due metà stanno 50/50 e quella sotto il puntatore si allarga al
+  70%, lasciando il 30% all'altra. Lo stesso vale per il focus da tastiera.
+*/
+@media (min-width: 1280px) {
+  .landing-split {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .landing-panel {
+    flex: 0 0 auto;
+    width: 50%;
+    transition: width 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .landing-photo {
+    opacity: 0;
+    transform: translateY(22px) scale(0.97);
+    transition:
+      opacity 380ms ease,
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* L'espansione 70/30 ha senso solo con un puntatore preciso. */
+@media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
+  .landing-split:hover .landing-panel:not(:hover),
+  .landing-split:focus-within .landing-panel:not(:focus-within) {
+    width: 30%;
+  }
+
+  .landing-panel:hover,
+  .landing-panel:focus-within {
+    width: 70%;
+  }
+
+  .landing-panel:hover .landing-photo,
+  .landing-panel:focus-within .landing-photo {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Su touch/penna le foto restano visibili: non esiste un hover affidabile. */
+@media (min-width: 1280px) and (hover: none) {
+  .landing-photo {
+    opacity: 1;
+    transform: none;
   }
 }
 

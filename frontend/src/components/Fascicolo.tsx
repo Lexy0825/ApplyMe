@@ -36,7 +36,7 @@ export function Fascicolo({
           <p
             className={cn(
               "mt-1 text-ink-soft",
-              compact ? "text-[11px] leading-relaxed" : "text-[12px] leading-relaxed",
+              compact ? "text-[12px] leading-relaxed" : "text-[13px] leading-relaxed",
             )}
           >
             Affinità calcolata sui dati del profilo.
@@ -59,7 +59,7 @@ export function Fascicolo({
               key={reason}
               className={cn(
                 "flex gap-2 leading-relaxed text-ink-soft",
-                compact ? "text-[12px]" : "text-[13px]",
+                compact ? "text-[13px]" : "text-[14px]",
               )}
             >
               <span className="mt-[7px] size-1 shrink-0 bg-rule-strong" aria-hidden />
@@ -68,7 +68,7 @@ export function Fascicolo({
           ))}
         </ul>
       ) : (
-        <p className={cn("text-ink-soft", compact ? "mt-3 text-[12px]" : "mt-4 text-[13px]")}>
+        <p className={cn("text-ink-soft", compact ? "mt-3 text-[13px]" : "mt-4 text-[14px]")}>
           Il punteggio non è ancora disponibile per questo annuncio.
         </p>
       )}

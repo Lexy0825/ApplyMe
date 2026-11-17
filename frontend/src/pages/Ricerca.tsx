@@ -8,6 +8,7 @@ import { Note } from "../components/Note";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonRows } from "../components/Skeleton";
 import { api } from "../lib/api";
+import { estimateNetMonthly, formatEuro } from "../lib/salary";
 import { useAppState } from "../lib/appState";
 import useAsync from "../lib/useAsync";
 import type {
@@ -167,6 +168,8 @@ export default function Ricerca() {
         : Promise.resolve({ data: [], source: "api" } as ApiResult<Job[]>),
   );
   const jobs = result?.data ?? [];
+  const salaryMin = form.salaryMin && form.salaryMin > 0 ? form.salaryMin : null;
+  const netEstimate = estimateNetMonthly(salaryMin ?? 55_000);
 
   function markEdited() {
     setSaveMessage(null);
@@ -310,7 +313,11 @@ export default function Ricerca() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-6 border-b border-rule py-5">
+      <form
+        onSubmit={handleSubmit}
+        data-tour="search-filters"
+        className="space-y-6 border-b border-rule py-5"
+      >
         <div className="grid gap-4 lg:grid-cols-3">
           <Field label="Parole chiave" htmlFor="keywords" hint="Ruolo, competenza o titolo.">
             <input
@@ -367,7 +374,24 @@ export default function Ricerca() {
         </section>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Field label="Retribuzione minima" htmlFor="salary-min" hint="Annuo, in euro. Gli annunci senza stipendio restano visibili.">
+          <div data-tour="salary">
+          <Field
+            label="Retribuzione minima"
+            htmlFor="salary-min"
+            hint="Annuo, in euro. Gli annunci senza stipendio restano visibili."
+            footer={
+              netEstimate ? (
+                <p className="text-[12px] leading-snug text-ink-soft">
+                  {salaryMin ? "Stima netta: " : "Es. 55.000 € lordi → "}
+                  <strong className="font-semibold text-ink">
+                    ≈ {formatEuro(netEstimate.monthly)} {salaryMin ? "al mese" : "netti al mese"}
+                  </strong>{" "}
+                  su 13 mensilità · circa {Math.round(netEstimate.taxRate * 100)}% tra contributi e
+                  imposte.
+                </p>
+              ) : null
+            }
+          >
             <TextInput
               id="salary-min"
               type="number"
@@ -383,6 +407,7 @@ export default function Ricerca() {
               placeholder="es. 45000"
             />
           </Field>
+          </div>
           <Field label="Seniority" htmlFor="seniority" hint="Filtro indicativo dal titolo.">
             <select
               id="seniority"

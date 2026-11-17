@@ -7,11 +7,11 @@ Supabase session so the rest of the API keeps verifying JWTs exactly as before.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, Response, status
 
-from app.api.deps import auth_rate_limit, gateway, settings_dep
+from app.api.deps import auth_rate_limit, gateway, require_user, settings_dep
 from app.config import Settings
 from app.core import errors
 from app.core.captcha import issue_captcha, verify_captcha
@@ -100,10 +100,39 @@ def resend_confirmation(
 )
 def login(
     payload: LoginRequest,
+    request: Request,
     settings: Annotated[Settings, Depends(settings_dep)],
     db: Annotated[SupabaseGateway, Depends(gateway)],
 ) -> AuthSessionOut:
-    return SupabaseAuthService(settings, db).sign_in(payload.email, payload.password)
+    limiter = getattr(request.app.state, "login_rate_limiter", None)
+    key = payload.email.lower()
+    if limiter is not None:
+        retry_after = limiter.hit(key)
+        if retry_after is not None:
+            raise errors.ApiError(
+                429,
+                errors.RATE_LIMITED,
+                "Troppi tentativi di accesso per questa email. Attendi e riprova.",
+                details={"retry_after_seconds": retry_after},
+            )
+    session = SupabaseAuthService(settings, db).sign_in(payload.email, payload.password)
+    if limiter is not None:
+        limiter.clear(key)
+    return session
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke the current Supabase session",
+)
+def logout(
+    user: Annotated[Any, Depends(require_user)],
+    settings: Annotated[Settings, Depends(settings_dep)],
+    db: Annotated[SupabaseGateway, Depends(gateway)],
+) -> Response:
+    SupabaseAuthService(settings, db).sign_out(user.token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

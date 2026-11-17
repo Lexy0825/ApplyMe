@@ -173,6 +173,31 @@ class SupabaseAuthService:
             {"refresh_token": refresh_token}, grant_type="refresh_token"
         )
 
+    def sign_out(self, access_token: str) -> None:
+        """Best-effort Supabase session revocation.
+
+        The local session is cleared by the client regardless; a provider outage
+        must not turn a logout into a stuck screen. The refresh token is revoked
+        server-side when Supabase is reachable.
+        """
+        if not access_token or not self._settings.supabase_configured:
+            return
+        try:
+            response = httpx.post(
+                f"{self._base_url}/auth/v1/logout",
+                headers={
+                    **self._headers(self._settings.supabase_anon_key),
+                    "Authorization": f"Bearer {access_token}",
+                },
+                timeout=10.0,
+            )
+            if response.status_code >= 400:
+                logger.info(
+                    "auth_logout_rejected", extra={"status": response.status_code}
+                )
+        except httpx.HTTPError:
+            logger.warning("auth_logout_unreachable")
+
     def sign_up(self, payload: SignupRequest) -> SignupPendingOut:
         if not self._settings.supabase_configured:
             raise errors.supabase_not_configured()

@@ -67,6 +67,33 @@ def require_user(
     return token_verifier.verify(credentials.credentials)
 
 
+def user_rate_limit(name: str):
+    """Build a per-user limiter dependency for an expensive endpoint.
+
+    The limiters live on ``app.state`` so tests and local runs share the same
+    configuration; a missing limiter is a no-op rather than a startup failure.
+    """
+
+    def dependency(
+        request: Request,
+        user: Annotated[UserContext, Depends(require_user)],
+    ) -> None:
+        limiters = getattr(request.app.state, "user_rate_limiters", None) or {}
+        limiter = limiters.get(name)
+        if limiter is None:
+            return
+        retry_after = limiter.hit(str(user.user_id))
+        if retry_after is not None:
+            raise errors.ApiError(
+                429,
+                errors.RATE_LIMITED,
+                "Hai raggiunto il limite per questa operazione. Attendi e riprova.",
+                details={"retry_after_seconds": retry_after},
+            )
+
+    return dependency
+
+
 def user_client(
     user: Annotated[UserContext, Depends(require_user)],
     db: Annotated[SupabaseGateway, Depends(gateway)],

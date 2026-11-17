@@ -61,7 +61,10 @@ class Settings(BaseSettings):
     app_env: str = "local"
     log_level: str = "INFO"
     api_prefix: str = "/v1"
-    backend_cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    backend_cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:5174,http://127.0.0.1:5174"
+    )
 
     # --- Supabase --------------------------------------------------------
     supabase_url: str = ""
@@ -86,6 +89,31 @@ class Settings(BaseSettings):
     auth_signup_admin_fallback: bool = False
     auth_rate_limit_per_minute: int = 30
     auth_rate_limit_window_seconds: int = 60
+    # Per-email brute-force protection, independent from the IP limiter.
+    auth_login_rate_limit_per_window: int = 10
+    auth_login_window_seconds: int = 15 * 60
+
+    # Per-user limits for expensive operations (LLM, PDF Agent, email).
+    search_rate_limit_per_minute: int = 20
+    llm_rate_limit_per_minute: int = 10
+    upload_rate_limit_per_minute: int = 20
+    send_rate_limit_per_minute: int = 5
+
+    # --- Business portal -------------------------------------------------
+    # Recipient and allowlist are explicit environment values: no admin
+    # address is hard-coded in the repository.
+    business_admin_email: str = ""
+    business_admin_emails: str = ""
+    business_portal_url: str = "http://127.0.0.1:5174"
+    business_cors_origins: str = (
+        "http://localhost:5174,http://127.0.0.1:5174"
+    )
+    # background: respond immediately and execute after the request. sync is
+    # useful for local tests and single-process deployments.
+    business_match_execution_mode: str = "background"
+    business_prefilter_limit: int = 400
+    business_max_results: int = 100
+    business_match_rate_limit_per_minute: int = 20
 
     # --- LLM providers ---------------------------------------------------
     llm_provider: str = "auto"  # auto | groq | gemini | fake
@@ -137,6 +165,28 @@ class Settings(BaseSettings):
     @property
     def enabled_sources(self) -> list[str]:
         return _split_csv(self.sources_enabled)
+
+    @property
+    def business_origins(self) -> list[str]:
+        return _split_csv(self.business_cors_origins)
+
+    @property
+    def business_admin_addresses(self) -> list[str]:
+        return _split_csv(self.business_admin_emails) or (
+            [self.business_admin_email] if self.business_admin_email else []
+        )
+
+    @property
+    def business_admin_recipient(self) -> str:
+        return self.business_admin_email or (
+            self.business_admin_addresses[0] if self.business_admin_addresses else ""
+        )
+
+    def is_business_admin(self, email: str | None) -> bool:
+        candidate = (email or "").strip().lower()
+        return bool(candidate) and candidate in {
+            address.lower() for address in self.business_admin_addresses
+        }
 
     @property
     def supabase_configured(self) -> bool:

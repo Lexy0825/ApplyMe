@@ -35,6 +35,10 @@ def _b64decode(value: str) -> bytes:
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
 
+def _answer_digest(secret: bytes, nonce: str, answer: int) -> str:
+    return hmac.new(secret, f"{nonce}:{answer}".encode(), hashlib.sha256).hexdigest()
+
+
 def _secret(settings: Settings) -> bytes:
     value = (settings.captcha_secret or settings.supabase_service_role_key or "").strip()
     if not value:
@@ -51,16 +55,18 @@ def issue_captcha(settings: Settings, *, ttl_seconds: int | None = None) -> dict
     left = secrets.randbelow(8) + 2
     right = secrets.randbelow(8) + 2
     expires_at = int(time.time()) + (ttl_seconds or settings.captcha_ttl_seconds)
+    nonce = secrets.token_urlsafe(16)
+    secret = _secret(settings)
     payload = json.dumps(
         {
-            "nonce": secrets.token_urlsafe(16),
-            "answer": left + right,
+            "nonce": nonce,
+            "answer_hash": _answer_digest(secret, nonce, left + right),
             "exp": expires_at,
         },
         separators=(",", ":"),
         sort_keys=True,
     ).encode("utf-8")
-    signature = hmac.new(_secret(settings), payload, hashlib.sha256).digest()
+    signature = hmac.new(secret, payload, hashlib.sha256).digest()
     return {
         "token": f"{_b64encode(payload)}.{_b64encode(signature)}",
         "question": f"Quanto fa {left} + {right}?",
@@ -88,10 +94,16 @@ def verify_captcha(settings: Settings, token: str, answer: str) -> None:
             raise CaptchaError("signature")
         data = json.loads(payload)
         expires_at = int(data["exp"])
-        expected_answer = int(data["answer"])
+        nonce = str(data["nonce"])
+        expected_hash = str(data["answer_hash"])
         if int(time.time()) >= expires_at:
             raise CaptchaError("expired")
-        if not hmac.compare_digest(str(answer).strip(), str(expected_answer)):
+        try:
+            candidate = int(str(answer).strip())
+        except ValueError as exc:
+            raise CaptchaError("answer") from exc
+        candidate_hash = _answer_digest(_secret(settings), nonce, candidate)
+        if not hmac.compare_digest(candidate_hash, expected_hash):
             raise CaptchaError("answer")
     except errors.ApiError:
         raise

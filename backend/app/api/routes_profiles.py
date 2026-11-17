@@ -14,6 +14,7 @@ from app.api.deps import (
     service_client,
     settings_dep,
     user_client,
+    user_rate_limit,
 )
 from app.api.serializers import profile_out, run_out
 from app.core import errors
@@ -170,6 +171,7 @@ def extract_profile(
     client: Annotated[Any, Depends(service_client)],
     run_orchestrator: Annotated[Orchestrator, Depends(orchestrator)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("llm"))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ProfileExtractionResponse:
     run = run_orchestrator.start(

@@ -33,6 +33,8 @@ class SlidingWindowLimiter:
         Returns ``None`` when allowed, otherwise the number of seconds to wait
         before the oldest request leaves the window.
         """
+        if len(self._hits) > 10_000:
+            self.prune()
         now = self._clock()
         with self._lock:
             bucket = self._hits.setdefault(key, deque())
@@ -44,6 +46,28 @@ class SlidingWindowLimiter:
                 return retry_after
             bucket.append(now)
             return None
+
+    def clear(self, key: str) -> None:
+        """Forget a successful key (for example after a correct login)."""
+        with self._lock:
+            self._hits.pop(key, None)
+
+    def prune(self, *, max_keys: int = 10_000) -> None:
+        """Drop empty/stale buckets so a long-running process does not grow."""
+        if max_keys <= 0:
+            return
+        now = self._clock()
+        with self._lock:
+            if len(self._hits) <= max_keys:
+                return
+            cutoff = now - self.window_seconds
+            stale = [
+                key
+                for key, bucket in self._hits.items()
+                if not bucket or bucket[-1] <= cutoff
+            ]
+            for key in stale:
+                self._hits.pop(key, None)
 
     def reset(self) -> None:
         with self._lock:

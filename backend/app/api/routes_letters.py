@@ -13,6 +13,7 @@ from app.api.deps import (
     service_client,
     settings_dep,
     user_client,
+    user_rate_limit,
 )
 from app.api.serializers import letter_out
 from app.core import errors
@@ -41,6 +42,7 @@ def create_letter(
     service: Annotated[Any, Depends(service_client)],
     run_orchestrator: Annotated[Orchestrator, Depends(orchestrator)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("llm"))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> CoverLetterOut:
     version = CvVersionRepository(client, str(user.user_id)).require(

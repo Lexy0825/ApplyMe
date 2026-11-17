@@ -12,12 +12,14 @@ import { SkeletonBlock } from "../components/Skeleton";
 import { api } from "../lib/api";
 import { useAppState } from "../lib/appState";
 import { formatDate, workModeLabel } from "../lib/format";
+import { safeExternalUrl } from "../lib/safety";
 import useAsync from "../lib/useAsync";
 
 export default function AnnuncioDettaglio() {
   const { jobId = "" } = useParams();
   const { data: result, loading, error } = useAsync(`job:${jobId}`, () => api.getJob(jobId));
   const job = result?.data ?? null;
+  const sourceUrl = safeExternalUrl(job?.sourceUrl);
   const { savedJobIds, toggleSaved, approvedCvJobId } = useAppState();
   const saved = savedJobIds.includes(jobId);
 
@@ -111,15 +113,21 @@ export default function AnnuncioDettaglio() {
 
           <section className="mt-8 border-t border-rule pt-6">
             <h2 className="text-[20px]">Fonte</h2>
-            <a
-              href={job.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-flex items-center gap-2 text-[13px] underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
-            >
-              Apri l'annuncio su {job.source}
-              <ExternalLink size={14} aria-hidden />
-            </a>
+            {sourceUrl ? (
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex items-center gap-2 text-[13px] underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
+              >
+                Apri l'annuncio su {job.source}
+                <ExternalLink size={14} aria-hidden />
+              </a>
+            ) : (
+              <p className="mt-2 text-[13px] text-ink-soft">
+                La fonte non ha fornito un link valido per questo annuncio.
+              </p>
+            )}
           </section>
 
           <Fascicolo score={job.matchScore} reasons={job.matchReasons} />

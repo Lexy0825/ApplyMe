@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { AuthFrame } from "../components/AuthFrame";
 import { Button } from "../components/Button";
 import { Field, inputClass } from "../components/Field";
+import { PasswordInput } from "../components/PasswordInput";
 import { Note } from "../components/Note";
 import { useAuth } from "../lib/auth";
 import { fetchCaptcha, type CaptchaChallenge } from "../lib/authClient";
@@ -143,28 +144,24 @@ export default function Iscriviti() {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Password" htmlFor="signup-password" hint="Almeno 8 caratteri.">
-            <input
+            <PasswordInput
               id="signup-password"
-              type="password"
               autoComplete="new-password"
               required
               minLength={8}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className={inputClass}
               placeholder="••••••••"
             />
           </Field>
           <Field label="Conferma password" htmlFor="signup-password-confirm">
-            <input
+            <PasswordInput
               id="signup-password-confirm"
-              type="password"
               autoComplete="new-password"
               required
               minLength={8}
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              className={inputClass}
               placeholder="••••••••"
             />
           </Field>
@@ -180,7 +177,7 @@ export default function Iscriviti() {
               required
               checked={cookieConsent}
               onChange={(event) => setCookieConsent(event.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-[#6652D9]"
+              className="mt-0.5 size-4 shrink-0 accent-pop"
             />
             <span>
               Accetto i <strong className="font-semibold text-ink">cookie necessari</strong> per
@@ -192,7 +189,7 @@ export default function Iscriviti() {
               type="checkbox"
               checked={marketingConsent}
               onChange={(event) => setMarketingConsent(event.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-[#6652D9]"
+              className="mt-0.5 size-4 shrink-0 accent-pop"
             />
             <span>
               Accetto di ricevere <strong className="font-semibold text-ink">email di marketing</strong>{" "}

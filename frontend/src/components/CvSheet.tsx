@@ -2,6 +2,7 @@ import { ExternalLink, Mail, MapPin, Phone } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
+import { safeExternalUrl } from "../lib/safety";
 import type { CvContent, CvVersion } from "../types";
 
 function initials(name: string): string {
@@ -19,8 +20,8 @@ function displayLink(value: string): string {
   return value.replace(/^https?:\/\//i, "").replace(/\/$/, "");
 }
 
-function hrefFor(value: string): string {
-  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+function hrefFor(value: string): string | null {
+  return safeExternalUrl(/^https?:\/\//i.test(value) ? value : `https://${value}`);
 }
 
 function SectionHeading({ children }: { children: ReactNode }) {
@@ -160,18 +161,21 @@ export function CvSheet({ cv }: { cv: CvVersion }) {
 
             {content.links.length > 0 ? (
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-ink-soft">
-                {content.links.map((link) => (
-                  <a
-                    key={link}
-                    href={hrefFor(link)}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1.5 hover:text-ink"
-                  >
-                    <ExternalLink size={11} aria-hidden />
-                    {displayLink(link)}
-                  </a>
-                ))}
+                {content.links.map((link) => {
+                  const href = hrefFor(link);
+                  return href ? (
+                    <a
+                      key={link}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 hover:text-ink"
+                    >
+                      <ExternalLink size={11} aria-hidden />
+                      {displayLink(link)}
+                    </a>
+                  ) : null;
+                })}
               </div>
             ) : null}
           </div>

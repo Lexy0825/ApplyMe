@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import require_user, settings_dep, user_client
+from app.api.deps import require_user, settings_dep, user_client, user_rate_limit
 from app.api.serializers import application_out
 from app.core import errors
 from app.core.time import to_iso, utcnow
@@ -43,6 +43,7 @@ def send_application(
     user: Annotated[Any, Depends(require_user)],
     client: Annotated[Any, Depends(user_client)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("send"))],
 ) -> ApplicationOut:
     from app.pdf_agent import PdfAgentError, get_pdf_agent_client, to_api_error
 

@@ -22,6 +22,7 @@ from app.api.deps import (
     service_client,
     settings_dep,
     user_client,
+    user_rate_limit,
 )
 from app.api.routes_profiles import ProfileExtractionResponse, extraction_response
 from app.api.serializers import cv_document_out, cv_version_out
@@ -43,6 +44,8 @@ from app.orchestration.runner import Orchestrator
 router = APIRouter(prefix="/cv", tags=["cv"])
 
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._ -]")
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_PDF_PREFIX = b"%PDF-"
 
 # Testo minimo richiesto dall'agente profiling (vedi app/agents/profiling.py).
 _MIN_PROFILE_TEXT = 20
@@ -56,6 +59,24 @@ def _safe_name(filename: str) -> str:
 
 def _bucket(settings: Any) -> str:
     return settings.supabase_storage_bucket
+
+
+def _validated_pdf(pdf_bytes: Any, settings: Any) -> bytes:
+    """Reject bytes that are too large or do not carry a PDF signature."""
+    if not isinstance(pdf_bytes, (bytes, bytearray)):
+        raise errors.bad_request("Il file non è leggibile.", code="invalid_pdf")
+    data = bytes(pdf_bytes)
+    if not data or not data.startswith(_PDF_PREFIX):
+        raise errors.bad_request(
+            "Il file non è un PDF valido (firma %PDF- mancante).",
+            code="invalid_pdf",
+        )
+    if len(data) > settings.max_cv_bytes:
+        raise errors.bad_request(
+            f"Il file supera il limite di {settings.max_cv_bytes} byte.",
+            code="invalid_pdf",
+        )
+    return data
 
 
 def _duplicate_error(document_id: str | None) -> errors.ApiError:
@@ -110,6 +131,7 @@ def create_upload_ticket(
     user: Annotated[Any, Depends(require_user)],
     service: Annotated[Any, Depends(service_client)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("upload"))],
 ) -> CvUploadTicket:
     if payload.byte_size > settings.max_cv_bytes:
         raise errors.bad_request(
@@ -152,6 +174,7 @@ def create_document(
     client: Annotated[Any, Depends(user_client)],
     service: Annotated[Any, Depends(service_client)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("upload"))],
 ) -> CvDocumentOut:
     from app.integrations.storage import remove_object
 
@@ -159,6 +182,15 @@ def create_document(
         raise errors.forbidden("The storage path must belong to the current user.")
     if payload.byte_size <= 0:
         raise errors.bad_request("Il file è vuoto.")
+    if payload.byte_size > settings.max_cv_bytes:
+        raise errors.bad_request(
+            f"Il file supera il limite di {settings.max_cv_bytes} byte.",
+            code="invalid_pdf",
+        )
+    if payload.mime_type != "application/pdf":
+        raise errors.bad_request("Solo PDF sono accettati come CV.", code="invalid_pdf")
+    if not _SHA256.fullmatch(payload.sha256.lower()):
+        raise errors.bad_request("L'impronta del PDF non è valida.", code="invalid_pdf")
 
     repo = CvDocumentRepository(client, str(user.user_id))
     duplicate = repo.find_by_sha(payload.sha256)
@@ -268,6 +300,7 @@ def extract_profile_from_version(
     client: Annotated[Any, Depends(service_client)],
     run_orchestrator: Annotated[Orchestrator, Depends(orchestrator)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("llm"))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ProfileExtractionResponse:
     """First-run onboarding: the CV text stays server-side, the browser only
@@ -376,8 +409,7 @@ def version_photo(
             str(version["document_id"])
         )
         pdf_bytes = download_object(service, _bucket(settings), document["storage_path"])
-        if not isinstance(pdf_bytes, bytes):
-            return {"photo": None}
+        pdf_bytes = _validated_pdf(pdf_bytes, settings)
         photo = get_pdf_agent_client().photo(
             pdf_bytes, filename=document.get("original_filename") or "cv.pdf"
         )
@@ -411,6 +443,7 @@ def parse_document(
     user: Annotated[Any, Depends(require_user)],
     service: Annotated[Any, Depends(service_client)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("llm"))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> CvVersionOut:
     from app.integrations.storage import download_object
@@ -418,12 +451,15 @@ def parse_document(
 
     def _parse() -> dict[str, Any]:
         document = CvDocumentRepository(service, str(user.user_id)).require(document_id)
-        pdf_bytes = download_object(service, _bucket(settings), document["storage_path"])
+        pdf_bytes = _validated_pdf(
+            download_object(service, _bucket(settings), document["storage_path"]),
+            settings,
+        )
 
         client = get_pdf_agent_client()
         try:
             extraction = client.extract(
-                pdf_bytes if isinstance(pdf_bytes, bytes) else bytes(pdf_bytes),
+                pdf_bytes,
                 filename=document.get("original_filename") or "cv.pdf",
             )
         except PdfAgentError as exc:
@@ -443,9 +479,7 @@ def parse_document(
                     "ocr_used": extraction.ocr_used,
                     "warnings": extraction.warnings,
                     "references": extraction.provenance[:50],
-                    "sha256": hashlib.sha256(
-                        pdf_bytes if isinstance(pdf_bytes, bytes) else bytes(pdf_bytes)
-                    ).hexdigest(),
+                    "sha256": hashlib.sha256(pdf_bytes).hexdigest(),
                     "parsed_at": to_iso(utcnow()),
                 },
             }

@@ -20,6 +20,10 @@ from app.logging import get_logger
 logger = get_logger("security")
 
 AUTHENTICATED_ROLE = "authenticated"
+# Supabase signs access tokens with asymmetric keys. HS256 is only accepted when
+# an explicit shared secret is configured, and never for a token that chooses an
+# arbitrary algorithm from its own header.
+ALLOWED_ASYMMETRIC_ALGORITHMS = frozenset({"RS256", "ES256", "EdDSA"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +99,15 @@ class TokenVerifier:
         algorithm = str(header.get("alg") or "")
         if not algorithm:
             raise errors.unauthorized("Token has no algorithm.")
+        if algorithm != "HS256" and algorithm not in ALLOWED_ASYMMETRIC_ALGORITHMS:
+            logger.warning("jwt_algorithm_rejected", extra={"algorithm": algorithm})
+            raise errors.unauthorized("Unsupported token algorithm.")
+        if algorithm == "HS256" and not self._secret:
+            raise errors.ApiError(
+                503,
+                errors.PROVIDER_NOT_CONFIGURED,
+                "HS256 tokens require SUPABASE_JWT_SECRET.",
+            )
 
         decode_kwargs: dict[str, Any] = {
             "algorithms": [algorithm],

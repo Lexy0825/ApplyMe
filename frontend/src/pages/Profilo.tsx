@@ -9,6 +9,7 @@ import { PageHeader } from "../components/PageHeader";
 import { SkeletonBlock } from "../components/Skeleton";
 import { api } from "../lib/api";
 import { formatAmount, formatDate } from "../lib/format";
+import { safeExternalUrl } from "../lib/safety";
 import useAsync from "../lib/useAsync";
 import type { ApiResult, FactSource, ProfileFact } from "../types";
 import type { CvVersion } from "../types";
@@ -144,7 +145,7 @@ export default function Profilo() {
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-10">
-          <form onSubmit={handleSave} className="space-y-5">
+          <form onSubmit={handleSave} data-tour="profile-links" className="space-y-5">
           <div>
             <h2 className="text-[20px]">Link professionali</h2>
             <p className="mt-2 max-w-[58ch] text-sm leading-relaxed text-ink-soft">
@@ -193,7 +194,7 @@ export default function Profilo() {
           ) : null}
         </form>
 
-        <section className="rounded-2xl border border-rule bg-surface p-5 sm:p-6" aria-labelledby="cv-upload-title">
+        <section data-tour="profile-cv" className="rounded-2xl border border-rule bg-surface p-5 sm:p-6" aria-labelledby="cv-upload-title">
           <div className="flex items-start gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-pop-soft text-pop">
               <FileUp size={21} aria-hidden />
@@ -281,17 +282,24 @@ export default function Profilo() {
 
                 {profile.links.length > 0 ? (
                   <div className="mt-5 space-y-2 border-t border-rule pt-4">
-                    {profile.links.map((link) => (
-                      <a
-                        key={link.label}
-                        href={link.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block truncate text-[13px] underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
-                      >
-                        {link.label}
-                      </a>
-                    ))}
+                    {profile.links.map((link) => {
+                      const href = safeExternalUrl(link.url);
+                      return href ? (
+                        <a
+                          key={link.label}
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block truncate text-[13px] underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
+                        >
+                          {link.label}
+                        </a>
+                      ) : (
+                        <span key={link.label} className="block truncate text-[13px] text-ink-soft">
+                          {link.label} (link non valido)
+                        </span>
+                      );
+                    })}
                   </div>
                 ) : null}
 

@@ -6,8 +6,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from app.core.urls import normalize_external_url
 from app.models.enums import FactKind, FactSource
 from app.models.provenance import Provenance
 
@@ -25,6 +26,16 @@ class ProfilePreferences(BaseModel):
     search_filters_generated_at: datetime | None = None
 
 
+def _normalize_links(value: dict[str, str]) -> dict[str, str]:
+    cleaned: dict[str, str] = {}
+    for label, url in (value or {}).items():
+        key = str(label).strip()[:80]
+        if not key:
+            raise ValueError("Ogni link deve avere un'etichetta.")
+        cleaned[key] = normalize_external_url(url)
+    return cleaned
+
+
 class ProfileUpsert(BaseModel):
     headline: str | None = Field(default=None, max_length=200)
     summary: str | None = Field(default=None, max_length=4000)
@@ -37,6 +48,11 @@ class ProfileUpsert(BaseModel):
     preferences: ProfilePreferences = Field(default_factory=ProfilePreferences)
     consent_store_cv: bool | None = None
     consent_contact: bool | None = None
+
+    @field_validator("links")
+    @classmethod
+    def validate_links(cls, value: dict[str, str]) -> dict[str, str]:
+        return _normalize_links(value)
 
 
 class ProfileOut(BaseModel):
@@ -80,6 +96,11 @@ class ProfileExtractionRequest(BaseModel):
     cv_text: str = Field(min_length=20, max_length=200_000)
     links: dict[str, str] = Field(default_factory=dict)
     locale: str = "it"
+
+    @field_validator("links")
+    @classmethod
+    def validate_links(cls, value: dict[str, str]) -> dict[str, str]:
+        return _normalize_links(value)
 
 
 class ProfileExtractionResult(BaseModel):

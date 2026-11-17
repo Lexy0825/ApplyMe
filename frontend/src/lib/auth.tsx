@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   loginRequest,
+  logoutRequest,
   signupRequest,
   type AuthSession,
   type SignupPending,
@@ -33,7 +34,7 @@ interface AuthValue {
     captchaToken: string;
     captchaAnswer: string;
   }) => Promise<SignupPending>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -67,10 +68,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback(async () => {
+    const current = session;
     clearSession();
     setSession(null);
-  }, []);
+    if (!current) return;
+    try {
+      await logoutRequest(current.accessToken);
+    } catch {
+      // Local logout already happened; a provider outage must not block it.
+    }
+  }, [session]);
 
   const value = useMemo(
     () => ({ session, user: session?.user ?? null, signIn, signUp, signOut }),

@@ -29,6 +29,7 @@ from app.api import (
 )
 from app.api.handlers import register_exception_handlers
 from app.config import Settings, get_settings
+from app.core.headers import apply_security_headers
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import TokenVerifier
 from app.db.supabase import SupabaseGateway
@@ -68,6 +69,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.auth_rate_limit_per_minute,
         settings.auth_rate_limit_window_seconds,
     )
+    app.state.login_rate_limiter = SlidingWindowLimiter(
+        settings.auth_login_rate_limit_per_window,
+        settings.auth_login_window_seconds,
+    )
+    app.state.user_rate_limiters = {
+        "search": SlidingWindowLimiter(settings.search_rate_limit_per_minute, 60),
+        "llm": SlidingWindowLimiter(settings.llm_rate_limit_per_minute, 60),
+        "upload": SlidingWindowLimiter(settings.upload_rate_limit_per_minute, 60),
+        "send": SlidingWindowLimiter(settings.send_rate_limit_per_minute, 60),
+    }
 
     if settings.cors_origins:
         app.add_middleware(
@@ -84,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request.state.request_id = request_id
         response = await call_next(request)
         response.headers["X-Request-Id"] = request_id
+        apply_security_headers(response, settings, path=request.url.path)
         return response
 
     register_exception_handlers(app)

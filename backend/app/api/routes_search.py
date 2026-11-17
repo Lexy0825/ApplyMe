@@ -14,6 +14,7 @@ from app.api.deps import (
     service_client,
     settings_dep,
     user_client,
+    user_rate_limit,
 )
 from app.api.serializers import job_out, search_out
 from app.core import errors
@@ -48,6 +49,7 @@ def search_now(
     client: Annotated[Any, Depends(service_client)],
     run_orchestrator: Annotated[Orchestrator, Depends(orchestrator)],
     settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("search"))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> SearchResultSet:
     intent = {"filters": payload.model_dump(mode="json", exclude_none=True)}

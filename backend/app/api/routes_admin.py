@@ -6,7 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import gateway, settings_dep
+from app.api.deps import gateway, require_user, settings_dep
 from app.db.supabase import SupabaseGateway
 from app.llm.factory import describe_llm
 from app.models.common import ConfigResponse
@@ -42,6 +42,7 @@ def get_config(settings: Annotated[Any, Depends(settings_dep)]) -> ConfigRespons
 def dependencies(
     settings: Annotated[Any, Depends(settings_dep)],
     db: Annotated[SupabaseGateway, Depends(gateway)],
+    _user: Annotated[Any, Depends(require_user)],
 ) -> dict[str, bool]:
     provider, _ = describe_llm(settings)
     return {

@@ -43,7 +43,7 @@ Tutte opzionali tranne dove indicato; nessuna ha un valore reale nel repository.
 APP_ENV=local                 # local | staging | production
 LOG_LEVEL=INFO
 API_PREFIX=/v1
-BACKEND_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000
+BACKEND_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
 
 SUPABASE_URL=                 # richiesto per i dati e l'auth
 SUPABASE_ANON_KEY=            # richiesto per i dati e l'auth
@@ -59,6 +59,12 @@ AUTH_PENDING_TTL_SECONDS=604800
 AUTH_SIGNUP_ADMIN_FALLBACK=false # solo sviluppo: utente non confermato se il mailer è limitato
 AUTH_RATE_LIMIT_PER_MINUTE=30
 AUTH_RATE_LIMIT_WINDOW_SECONDS=60
+AUTH_LOGIN_RATE_LIMIT_PER_WINDOW=10
+AUTH_LOGIN_WINDOW_SECONDS=900
+SEARCH_RATE_LIMIT_PER_MINUTE=20
+LLM_RATE_LIMIT_PER_MINUTE=10
+UPLOAD_RATE_LIMIT_PER_MINUTE=20
+SEND_RATE_LIMIT_PER_MINUTE=5
 
 LLM_PROVIDER=auto             # auto | groq | gemini | fake
 GROQ_API_KEY=

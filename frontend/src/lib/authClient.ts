@@ -186,6 +186,15 @@ export async function refreshRequest(refreshToken: string): Promise<AuthSession>
   return mapSession(payload);
 }
 
+export async function logoutRequest(accessToken: string): Promise<void> {
+  if (!accessToken) return;
+  await fetch(`${API_BASE}/v1/auth/logout`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+}
+
 export async function fetchCaptcha(): Promise<CaptchaChallenge> {
   const payload = await authRequest<{
     token: string;

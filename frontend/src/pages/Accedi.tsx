@@ -3,15 +3,18 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthFrame } from "../components/AuthFrame";
 import { Button } from "../components/Button";
 import { Field, inputClass } from "../components/Field";
+import { PasswordInput } from "../components/PasswordInput";
 import { Note } from "../components/Note";
 import { useAuth } from "../lib/auth";
 import { AuthApiError, resendConfirmationRequest } from "../lib/authClient";
 import { readPendingSignup } from "../lib/pendingSignup";
+import { safeInternalPath } from "../lib/safety";
 
 export default function Accedi() {
   const { session, signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isCompany = new URLSearchParams(location.search).get("tipo") === "azienda";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,8 +35,7 @@ export default function Accedi() {
     try {
       await signIn(email.trim(), password);
       const state = location.state as { from?: { pathname?: string } } | null;
-      const target = state?.from?.pathname?.startsWith("/") ? state.from.pathname : "/profilo";
-      navigate(target, { replace: true });
+      navigate(safeInternalPath(state?.from?.pathname), { replace: true });
     } catch (cause) {
       if (cause instanceof AuthApiError && cause.code === "email_not_confirmed") {
         setNeedsConfirmation(true);
@@ -65,16 +67,29 @@ export default function Accedi() {
 
   return (
     <AuthFrame
-      eyebrow="Accesso"
-      title="Bentornato."
-      description="Entra per riprendere la ricerca, le versioni del CV e le tue candidature."
+      eyebrow={isCompany ? "Area aziende" : "Accesso"}
+      title={isCompany ? "Bentornata, azienda." : "Bentornato."}
+      description={
+        isCompany
+          ? "Entra con l’account della tua azienda per cercare i profili che ti servono."
+          : "Entra per riprendere la ricerca, le versioni del CV e le tue candidature."
+      }
       footer={
-        <>
-          Non hai ancora un account?{" "}
-          <Link to="/iscriviti" className="font-semibold text-pop underline underline-offset-4">
-            Iscriviti
-          </Link>
-        </>
+        isCompany ? (
+          <>
+            Sei un candidato?{" "}
+            <Link to="/accedi" className="font-semibold text-pop underline underline-offset-4">
+              Accedi come candidato
+            </Link>
+          </>
+        ) : (
+          <>
+            Non hai ancora un account?{" "}
+            <Link to="/iscriviti" className="font-semibold text-pop underline underline-offset-4">
+              Iscriviti
+            </Link>
+          </>
+        )
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -91,14 +106,12 @@ export default function Accedi() {
           />
         </Field>
         <Field label="Password" htmlFor="login-password">
-          <input
+          <PasswordInput
             id="login-password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className={inputClass}
             placeholder="La tua password"
           />
         </Field>

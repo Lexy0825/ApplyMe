@@ -16,6 +16,9 @@ dependencies = [
 
 [project.optional-dependencies]
 migrate = ["psycopg[binary]>=3.2,<4.0"]
+# Firebase Cloud Functions: the SDK needs a WSGI callable, so a2wsgi adapts the
+# ASGI app. Only needed to deploy, never to run the API locally.
+deploy = ["firebase-functions>=0.6,<1.0", "a2wsgi>=1.10,<2.0"]
 # Used by backend/tests (PDF Agent task) and by local checks.
 dev = ["pytest>=8,<9", "ruff>=0.7"]
 

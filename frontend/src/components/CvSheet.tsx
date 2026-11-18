@@ -174,7 +174,12 @@ export function CvSheet({ cv }: { cv: CvVersion }) {
                       <ExternalLink size={11} aria-hidden />
                       {displayLink(link)}
                     </a>
-                  ) : null;
+                  ) : (
+                    // A link that fails validation is shown as text, never as an anchor.
+                    <span key={link} className="text-ink-soft">
+                      {displayLink(link)}
+                    </span>
+                  );
                 })}
               </div>
             ) : null}

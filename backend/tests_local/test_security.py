@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import time
 from uuid import UUID
 
 import pytest
-from helpers import HS_SECRET, USER_ID, build_settings, make_hs256_token, make_rs256_token
+from helpers import (
+    AUDIENCE,
+    HS_SECRET,
+    USER_ID,
+    b64url,
+    build_settings,
+    make_hs256_token,
+    make_rs256_token,
+)
 
 from app.core import errors
-from app.core.security import TokenVerifier, extract_bearer
+from app.core.security import ALLOWED_ASYMMETRIC_ALGORITHMS, TokenVerifier, extract_bearer
 
 
 def verifier_with_jwks(jwks_server: str) -> TokenVerifier:
@@ -115,6 +124,60 @@ def test_unconfigured_verifier_fails_closed():
     verifier = TokenVerifier(build_settings())
     with pytest.raises(errors.ApiError) as info:
         verifier.verify(make_hs256_token())
+    assert info.value.status_code == 503
+    assert info.value.code == errors.PROVIDER_NOT_CONFIGURED
+
+
+def _handmade_token(header: dict[str, object], *, signature: bytes = b"sig") -> str:
+    """A token whose header is under the attacker's control."""
+    claims = {"sub": USER_ID, "aud": AUDIENCE, "exp": int(time.time()) + 300}
+    encoded_header = b64url(json.dumps(header).encode())
+    encoded_claims = b64url(json.dumps(claims).encode())
+    return f"{encoded_header}.{encoded_claims}.{b64url(signature)}"
+
+
+def test_only_the_asymmetric_allowlist_is_supported():
+    assert ALLOWED_ASYMMETRIC_ALGORITHMS == {"RS256", "ES256", "EdDSA"}
+
+
+def test_alg_none_is_rejected(rsa_private_pem, jwks_server):
+    verifier = verifier_with_jwks(jwks_server)
+
+    with pytest.raises(errors.ApiError) as info:
+        verifier.verify(_handmade_token({"alg": "none", "typ": "JWT"}, signature=b""))
+
+    assert info.value.status_code == 401
+    assert info.value.code == errors.UNAUTHORIZED
+    assert info.value.message == "Unsupported token algorithm."
+
+
+def test_unknown_algorithm_is_rejected(rsa_private_pem, jwks_server):
+    verifier = verifier_with_jwks(jwks_server)
+
+    for algorithm in ("HS512", "PS256", "RS512", "ES384", "A128KW"):
+        with pytest.raises(errors.ApiError) as info:
+            verifier.verify(_handmade_token({"alg": algorithm, "typ": "JWT"}))
+        assert info.value.status_code == 401
+        assert info.value.message == "Unsupported token algorithm."
+
+
+def test_token_without_an_algorithm_is_rejected(rsa_private_pem, jwks_server):
+    verifier = verifier_with_jwks(jwks_server)
+
+    with pytest.raises(errors.ApiError) as info:
+        verifier.verify(_handmade_token({"typ": "JWT"}))
+
+    assert info.value.status_code == 401
+    assert info.value.message == "Token has no algorithm."
+
+
+def test_hs256_is_rejected_when_only_jwks_is_configured(rsa_private_pem, jwks_server):
+    """An HS256 token must not downgrade a project that uses asymmetric keys."""
+    verifier = verifier_with_jwks(jwks_server)
+
+    with pytest.raises(errors.ApiError) as info:
+        verifier.verify(make_hs256_token())
+
     assert info.value.status_code == 503
     assert info.value.code == errors.PROVIDER_NOT_CONFIGURED
 

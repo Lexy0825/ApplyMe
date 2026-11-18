@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:pages": "tsc --noEmit && vite build --mode gh-pages",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/safety.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

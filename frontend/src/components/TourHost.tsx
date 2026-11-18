@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import {
+  getVisitorId,
   hasSeenTour,
   markTourSeen,
   resetTour,
   TOUR_RESTART_EVENT,
 } from "../lib/visitor";
 import { readCookieConsent, COOKIE_CHANGE_EVENT } from "./CookieBanner";
+import { tourToAutoStart } from "../lib/tour";
 import { Tour, type TourStep } from "./Tour";
 
 const LANDING_STEPS: TourStep[] = [
@@ -104,6 +106,12 @@ export function TourHost() {
   const [mode, setMode] = useState<"landing" | "app" | null>(null);
   const [open, setOpen] = useState(false);
 
+  // ID anonimo casuale, solo locale: serve a distinguere un browser senza
+  // usare IP o MAC (che non sarebbero né affidabili né leciti).
+  useEffect(() => {
+    getVisitorId();
+  }, []);
+
   useEffect(() => {
     const update = () => setCookieReady(Boolean(readCookieConsent()));
     window.addEventListener(COOKIE_CHANGE_EVENT, update);
@@ -115,17 +123,18 @@ export function TourHost() {
   }, []);
 
   useEffect(() => {
-    if (open || !cookieReady) return;
-    if (session) {
-      if (location.pathname === "/benvenuto" || location.pathname === "/accedi") return;
-      if (!hasSeenTour("app")) {
-        setMode("app");
-        setOpen(true);
-      }
-    } else if (location.pathname === "/" && !hasSeenTour("landing")) {
-      setMode("landing");
-      setOpen(true);
-    }
+    if (open) return;
+    const next = tourToAutoStart(
+      {
+        hasSession: Boolean(session),
+        pathname: location.pathname,
+        cookieReady,
+      },
+      hasSeenTour,
+    );
+    if (!next) return;
+    setMode(next);
+    setOpen(true);
   }, [cookieReady, location.pathname, open, session]);
 
   useEffect(() => {

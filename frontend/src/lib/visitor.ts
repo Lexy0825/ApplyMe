@@ -7,9 +7,15 @@
  */
 
 const VISITOR_KEY = "applyme:visitor:v1";
-const TOUR_PREFIX = "applyme:tour:";
+/**
+ * Un solo flag locale per il tutorial, `applyme:tour:v1`, con un oggetto che
+ * ricorda quali percorsi sono già stati visti (landing e app).
+ */
+export const TOUR_KEY = "applyme:tour:v1";
 export const TOUR_RESTART_EVENT = "applyme:tour-restart";
 export const TOUR_SEEN_EVENT = "applyme:tour-seen";
+
+type TourState = Record<string, true>;
 
 function storage(): Storage | null {
   try {
@@ -36,27 +42,53 @@ export function getVisitorId(): string {
   }
 }
 
-export function hasSeenTour(name: string): boolean {
+function readTourState(): TourState {
+  const store = storage();
+  if (!store) return {};
   try {
-    return storage()?.getItem(`${TOUR_PREFIX}${name}:v1`) === "1";
+    const raw = store.getItem(TOUR_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const state: TourState = {};
+    for (const [name, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (value === true) state[name] = true;
+    }
+    return state;
   } catch {
-    return false;
+    return {};
   }
+}
+
+function writeTourState(state: TourState): void {
+  const store = storage();
+  if (!store) return;
+  try {
+    if (Object.keys(state).length === 0) store.removeItem(TOUR_KEY);
+    else store.setItem(TOUR_KEY, JSON.stringify(state));
+  } catch {
+    /* Storage bloccato: il tour può riapparire, ma l'app non deve rompersi. */
+  }
+}
+
+export function hasSeenTour(name: string): boolean {
+  return readTourState()[name] === true;
 }
 
 export function markTourSeen(name: string): void {
-  try {
-    storage()?.setItem(`${TOUR_PREFIX}${name}:v1`, "1");
-  } catch {
-    /* Storage blocked: the tour may reappear, but the app must not crash. */
-  }
+  const state = readTourState();
+  state[name] = true;
+  writeTourState(state);
   window.dispatchEvent(new Event(TOUR_SEEN_EVENT));
 }
 
-export function resetTour(name: string): void {
-  try {
-    storage()?.removeItem(`${TOUR_PREFIX}${name}:v1`);
-  } catch {
-    /* Nothing else to do. */
+/** Senza `name` cancella tutto lo stato; con `name` solo quel percorso. */
+export function resetTour(name?: string): void {
+  if (!name) {
+    writeTourState({});
+    return;
   }
+  const state = readTourState();
+  delete state[name];
+  writeTourState(state);
 }

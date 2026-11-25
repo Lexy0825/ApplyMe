@@ -47,14 +47,23 @@ export interface BackendJobOut {
 export interface BackendSearchResultSet {
   listings: BackendJobOut[];
   warnings?: string[];
+  sources?: { source_id?: string; status?: string }[];
 }
 
+const SOURCE_LABELS: Record<string, JobSource> = {
+  adzuna: "Adzuna",
+  jooble: "Jooble",
+  careerjet: "Careerjet",
+  jobicy: "Jobicy",
+  remotive: "Remotive",
+  arbeitnow: "Arbeitnow",
+  inpa: "inPA",
+  indeed: "Indeed",
+  linkedin: "LinkedIn",
+};
+
 function sourceFromId(sourceId: string): JobSource {
-  const id = sourceId.toLowerCase();
-  if (id.includes("indeed")) return "Indeed";
-  if (id.includes("arbeitnow")) return "Arbeitnow";
-  if (id.includes("remotive")) return "Remotive";
-  return "LinkedIn";
+  return SOURCE_LABELS[sourceId.toLowerCase()] ?? "Remotive";
 }
 
 function workMode(job: BackendJobOut): WorkMode {

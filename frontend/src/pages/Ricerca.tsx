@@ -23,7 +23,14 @@ import type {
 } from "../types";
 
 const locations = ["Tutte", "Milano", "Torino", "Bologna", "Remoto"];
-const sources: JobSource[] = ["Arbeitnow", "Remotive"];
+const sources: JobSource[] = [
+  "Adzuna",
+  "Jooble",
+  "Careerjet",
+  "Jobicy",
+  "Remotive",
+  "inPA",
+];
 const jobTypes: JobTypeFilter[] = [
   "full-time",
   "part-time",
@@ -71,10 +78,12 @@ function toggleValue<T>(values: T[], value: T): T[] {
 function FilterChip({
   active,
   onClick,
+  inactive = false,
   children,
 }: {
   active: boolean;
   onClick: () => void;
+  inactive?: boolean;
   children: string;
 }) {
   return (
@@ -82,6 +91,7 @@ function FilterChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
+      title={inactive ? `${children} non è configurata: la ricerca la salta.` : undefined}
       className={
         active
           ? "rounded-full border border-pop bg-pop px-3 py-1.5 text-[12px] font-medium text-white"
@@ -89,6 +99,11 @@ function FilterChip({
       }
     >
       {children}
+      {inactive ? (
+        <span className="ml-1.5 text-[10px] uppercase tracking-wide opacity-70">
+          non attiva
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -168,6 +183,7 @@ export default function Ricerca() {
         : Promise.resolve({ data: [], source: "api" } as ApiResult<Job[]>),
   );
   const jobs = result?.data ?? [];
+  const inactiveSources = result?.inactiveSources ?? [];
   const salaryMin = form.salaryMin && form.salaryMin > 0 ? form.salaryMin : null;
   const netEstimate = estimateNetMonthly(salaryMin ?? 55_000);
 
@@ -516,6 +532,7 @@ export default function Ricerca() {
             <FilterChip
               key={source}
               active={form.sources.includes(source)}
+              inactive={inactiveSources.includes(source)}
               onClick={() => toggleSource(source)}
             >
               {source}

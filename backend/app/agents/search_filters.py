@@ -171,7 +171,9 @@ def propose_search_filters(
             else ["full-time"]
         ),
         "posted_within_days": 30,
-        "sources": ["arbeitnow", "remotive"],
+        # Catalogo italiano: le fonti con chiave partono appena configurate,
+        # altrimenti risultano "disabled" senza bloccare la ricerca.
+        "sources": ["adzuna", "careerjet", "inpa", "jobicy", "jooble", "remotive"],
         "company": None,
         "exclude_companies": [],
         "exclude_keywords": [],

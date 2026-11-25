@@ -13,10 +13,21 @@ export interface ApiResult<T> {
   data: T;
   source: DataSource;
   notice?: string;
+  /** Fonti selezionate che non hanno girato: chiave mancante o guasto. */
+  inactiveSources?: JobSource[];
 }
 
 export type WorkMode = "on-site" | "hybrid" | "remote";
-export type JobSource = "LinkedIn" | "Indeed" | "Arbeitnow" | "Remotive";
+export type JobSource =
+  | "Adzuna"
+  | "Jooble"
+  | "Careerjet"
+  | "Jobicy"
+  | "Remotive"
+  | "Arbeitnow"
+  | "inPA"
+  | "LinkedIn"
+  | "Indeed";
 export type FactKind = "skill" | "experience" | "education" | "language" | "link";
 export type FactSource = "cv" | "link" | "manual" | "llm_inferred";
 

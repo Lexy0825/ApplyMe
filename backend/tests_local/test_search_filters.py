@@ -99,7 +99,14 @@ def test_proposal_marks_remote_only_and_has_safe_defaults_without_profile():
     empty = propose_search_filters({}, [])
     assert empty["keywords"] == "developer"
     assert empty["posted_within_days"] == 30
-    assert empty["sources"] == ["arbeitnow", "remotive"]
+    assert empty["sources"] == [
+        "adzuna",
+        "careerjet",
+        "inpa",
+        "jobicy",
+        "jooble",
+        "remotive",
+    ]
 
 
 def _listing(**overrides) -> RawListing:

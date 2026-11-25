@@ -29,8 +29,13 @@ un'interfaccia `BaseSource` con adattatori isolati:
 
 | Fonte | Tipo | Stato | Note |
 |---|---|---|---|
-| `arbeitnow` | API JSON pubblica, senza chiave | **live** | paginazione limitata a 5 pagine, filtro keyword localmente |
+| `adzuna` | API JSON documentata, chiave gratuita | **live** | `country=it`: annunci italiani; lo stipendio previsto non è trattato come dichiarato |
+| `jooble` | API REST documentata, chiave regionale | **live** | host `it.jooble.org` (una chiave per dominio), 100 richieste/giorno |
+| `careerjet` | API partner documentata | **live** | `locale_code=it_IT`, richiede `affid` |
+| `jobicy` | API JSON pubblica, senza chiave | **live** | remoto con filtro `geo=italy` |
 | `remotive` | API JSON pubblica, senza chiave | **live** | attribuzione e link all'annuncio originale; la keyword viene riverificata localmente |
+| `inpa` | REST pubblica di WordPress (`/wp-json/wp/v2/posts`) | **live** | concorsi e selezioni della PA; nessuna chiave, `robots.txt` consente tutto tranne `/wp-admin` |
+| `arbeitnow` | API JSON pubblica, senza chiave | disponibile, spenta | portale tedesco: fuori dal default, si riattiva con `SOURCES_ENABLED` |
 | `indeed` | fixture locale | **fixture_only**, disabilitata | nessuna rete, `mode="fixture"`, `verified=false` |
 | `linkedin` | fixture locale | **fixture_only**, disabilitata | idem, `requires_auth=true` solo per documentare il vincolo |
 
@@ -57,6 +62,34 @@ Le fixture sono in `backend/app/sources/fixtures/*.json`: aziende e annunci
 - **Disattivazione**: `SOURCES_ENABLED` (env) e toggle per utente in `user_sources`.
 - **Trasparenza**: ogni annuncio conserva `url` originale, `source_id` e lo
   snapshot grezzo.
+
+## Fonti senza chiave valutate il 25 novembre 2026
+
+- **inPA — adottato.** `https://www.inpa.gov.it/wp-json/wp/v2/posts` è la REST
+  pubblica del portale del reclutamento: nessuna chiave e nessun HTML da
+  interpretare. Sono concorsi pubblici, non annunci aziendali, ed è dichiarato
+  nell'interfaccia della fonte.
+- **Bacheche ATS — scartate.** I feed sono pubblici e senza chiave
+  (`boards-api.greenhouse.io`, `{slug}.teamtailor.com/jobs.json`, …), ma senza
+  un elenco curato di aziende non producono nulla: la verifica del 25 novembre
+  2026 ha trovato 0 annunci italiani sulle bacheche Workable delle aziende
+  italiane provate (`cortilia`, `satispay`, `prima`, `yolo`, `hype`,
+  `bending-spoons`, `tannico`), `prima.teamtailor.com` è svedese e gli altri
+  token provati rispondono 404. Un adaptatore con cinque schemi da mantenere,
+  un elenco a carico dell'utente e una geolocalizzazione indovinata dal testo
+  ("Rome, NY" passava come Italia) non vale la complessità: la copertura
+  italiana arriva dalle fonti con chiave gratuita.
+- **Trovolavoro — scartato.** `https://trovolavoro.com/rss` reindirizza a
+  `/feed/`, che è il feed del blog aziendale: contiene notizie, non annunci
+  (`<item>` assenti alla verifica).
+- **Subito Lavoro — non adottato.** Gli annunci sono in `__NEXT_DATA__`
+  (`props.pageProps.initialState.items.originalList`, ~30 per pagina), ma la
+  pagina è protetta da DataDome: serve impersonazione del browser e proxy
+  italiano, cioè manutenzione e aggiramento di una protezione anti-bot.
+- **LinkedIn (endpoint "guest") — non adottato.** I dati sono pubblici, ma i
+  termini vietano la raccolta automatizzata, il tetto è ~1000 risultati per
+  query e il 429 di blocco è indistinguibile da "pochi risultati".
+- **InfoJobs Italia — chiuso** il 31 dicembre 2025: nessun lavoro da fare.
 
 ## Nota legale
 

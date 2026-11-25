@@ -211,6 +211,15 @@ def matches_listing_filters(listing: RawListing, filters: dict[str, Any]) -> boo
     return True
 
 
+def _source_warnings(reports: list[Any]) -> list[str]:
+    """Una fonte spenta per chiave mancante non è un guasto: resta nel catalogo."""
+    return [
+        f"Fonte {report.source_id}: {report.error_code}."
+        for report in reports
+        if report.error_code and report.status in {"failed", "unavailable"}
+    ]
+
+
 class JobSearchAgent:
     name = "job_search"
 
@@ -234,9 +243,14 @@ class JobSearchAgent:
             limit=min(100, max(limit * 2, limit)),
             posted_within_days=filters.get("posted_within_days"),
         )
+        # Una fonte proposta ma non abilitata in ``SOURCES_ENABLED`` non deve
+        # far fallire il run: si usa ciò che il registry ha davvero.
+        requested = [
+            source for source in filters.get("sources") or [] if source in ctx.sources.ids()
+        ]
         listings, reports = ctx.sources.search(
             query,
-            source_ids=filters.get("sources") or None,
+            source_ids=requested or None,
             timeout=ctx.settings.source_timeout_seconds,
         )
         listings = _interleave_sources(
@@ -248,10 +262,7 @@ class JobSearchAgent:
         )[:limit]
 
         stored = ctx.data.save_jobs(listings) if listings else []
-        warnings: list[str] = []
-        for report in reports:
-            if report.error_code:
-                warnings.append(f"Fonte {report.source_id}: {report.error_code}.")
+        warnings = _source_warnings(reports)
         if any(listing.mode == "fixture" for listing in listings):
             warnings.append(
                 "Alcuni annunci provengono da fonti demo (fixture): non sono annunci reali."

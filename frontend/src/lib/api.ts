@@ -4,6 +4,7 @@ import type {
   CvChange,
   CvVersion,
   Job,
+  JobSource,
   LetterView,
   Profile,
   ProfileExtraction,
@@ -92,6 +93,30 @@ async function describeError(response: Response): Promise<string> {
     // Il proxy restituisce HTML quando il backend è spento.
   }
   return "Il servizio non è al momento disponibile. Riprova tra poco.";
+}
+
+async function downloadPdf(path: string, filename: string): Promise<void> {
+  const token = await getAccessToken();
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    signal: AbortSignal.timeout(60000),
+  });
+  if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) clearSession();
+    throw new ApiAuthError(response.status);
+  }
+  if (!response.ok) {
+    throw new ApiHttpError(response.status, await describeError(response));
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 async function uploadAndParseCv(file: File): Promise<CvVersion> {
@@ -211,14 +236,40 @@ function isNotFound(cause: unknown): boolean {
   return cause instanceof ApiHttpError && cause.status === 404;
 }
 
+const SOURCE_LABELS: Record<string, JobSource> = {
+  adzuna: "Adzuna",
+  jooble: "Jooble",
+  careerjet: "Careerjet",
+  jobicy: "Jobicy",
+  remotive: "Remotive",
+  arbeitnow: "Arbeitnow",
+  inpa: "inPA",
+  indeed: "Indeed",
+  linkedin: "LinkedIn",
+};
+
+/** Nome mostrato → id del backend: non sempre basta il minuscolo. */
+const SOURCE_IDS: Record<JobSource, string> = {
+  Adzuna: "adzuna",
+  Jooble: "jooble",
+  Careerjet: "careerjet",
+  Jobicy: "jobicy",
+  Remotive: "remotive",
+  Arbeitnow: "arbeitnow",
+  inPA: "inpa",
+  Indeed: "indeed",
+  LinkedIn: "linkedin",
+};
+
+function sourceId(source: JobSource): string {
+  return SOURCE_IDS[source] ?? source.toLowerCase();
+}
+
 function mapBackendSearchFilters(row: Record<string, unknown>): SearchFilters {
   const sourceIds = Array.isArray(row.sources) ? row.sources.map(String) : [];
-  const sourceNames: SearchFilters["sources"] = sourceIds.map((id) => {
-    if (id.includes("arbeitnow")) return "Arbeitnow";
-    if (id.includes("remotive")) return "Remotive";
-    if (id.includes("indeed")) return "Indeed";
-    return "LinkedIn";
-  });
+  const sourceNames = sourceIds
+    .map((id) => SOURCE_LABELS[id.toLowerCase()])
+    .filter((name): name is JobSource => Boolean(name));
   const workModes = Array.isArray(row.work_modes)
     ? (row.work_modes.filter(
         (item): item is "remote" | "hybrid" | "on-site" =>
@@ -227,7 +278,7 @@ function mapBackendSearchFilters(row: Record<string, unknown>): SearchFilters {
     : undefined;
   return {
     query: String(row.keywords ?? ""),
-    sources: sourceNames.length > 0 ? sourceNames : ["Arbeitnow", "Remotive"],
+    sources: sourceNames.length > 0 ? sourceNames : ["Remotive", "Jobicy"],
     location: typeof row.location === "string" && row.location.trim() ? row.location : "Tutte",
     remoteOnly: Boolean(row.remote) || (workModes?.length === 1 && workModes[0] === "remote"),
     salaryMin: typeof row.salary_min === "number" ? row.salary_min : undefined,
@@ -278,7 +329,7 @@ function serializeSearchFilters(filters: SearchFilters): Record<string, unknown>
     seniority: filters.seniority || null,
     job_types: filters.jobTypes ?? [],
     posted_within_days: filters.postedWithinDays || null,
-    sources: filters.sources.map((source) => source.toLowerCase()),
+    sources: filters.sources.map(sourceId),
     company: filters.company?.trim() || null,
     exclude_companies: filters.excludeCompanies ?? [],
     exclude_keywords: filters.excludeKeywords ?? [],
@@ -342,7 +393,7 @@ export const api = {
     filters.excludeCompanies?.forEach((item) => params.append("exclude_companies", item));
     filters.excludeKeywords?.forEach((item) => params.append("exclude_keywords", item));
     filters.workModes?.forEach((item) => params.append("work_modes", item));
-    filters.sources.forEach((source) => params.append("sources", source.toLowerCase()));
+    filters.sources.forEach((source) => params.append("sources", sourceId(source)));
 
     // Le fonti live (Arbeitnow/Remotive) rispondono in alcuni secondi e a
     // volte più lentamente: 20s faceva scattare l'abort sulla pagina Ricerca.
@@ -352,10 +403,17 @@ export const api = {
       60000,
     );
     const warnings = result.warnings ?? [];
+    // Le fonti senza chiave rispondono "disabled": restano nei filtri come non
+    // attive, senza trasformarsi in un avviso a ogni ricerca.
+    const inactiveSources = (result.sources ?? [])
+      .filter((source) => source.status === "disabled" || source.status === "unavailable")
+      .map((source) => SOURCE_LABELS[String(source.source_id ?? "").toLowerCase()])
+      .filter((name): name is JobSource => Boolean(name));
     return {
       data: result.listings.map((job) => mapJobOut(job)),
       source: "api",
       notice: warnings.length > 0 ? warnings.join(" ") : undefined,
+      inactiveSources: inactiveSources.length > 0 ? inactiveSources : undefined,
     };
   },
 
@@ -441,6 +499,14 @@ export const api = {
       30000,
     );
     return mapCvVersion(row);
+  },
+
+  async downloadCvPdf(versionId: string, filename = "cv-applyme.pdf"): Promise<void> {
+    await downloadPdf(`/v1/cv/versions/${encodeURIComponent(versionId)}/render`, filename);
+  },
+
+  async downloadLetterPdf(letterId: string, filename = "lettera-applyme.pdf"): Promise<void> {
+    await downloadPdf(`/v1/letters/${encodeURIComponent(letterId)}/render`, filename);
   },
 
   async getApprovedCvVersion(jobId: string): Promise<CvVersion | null> {

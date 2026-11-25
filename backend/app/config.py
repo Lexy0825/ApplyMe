@@ -129,10 +129,27 @@ class Settings(BaseSettings):
     pdf_agent_timeout_seconds: float = 60.0
 
     # --- Job sources -----------------------------------------------------
-    sources_enabled: str = "arbeitnow,remotive"
+    # Catalogo italiano: Remotive (remoto globale) più Adzuna, Jooble e
+    # Careerjet filtrati sull'Italia; Jobicy e inPA non richiedono chiavi.
+    # Arbeitnow è un portale tedesco: resta disponibile ma spento per default.
+    sources_enabled: str = "remotive,adzuna,jooble,careerjet,jobicy,inpa"
     source_timeout_seconds: float = 15.0
     source_max_results: int = 40
     source_rate_limit_per_minute: int = 12
+    # Adzuna: chiave gratuita self-service su developer.adzuna.com.
+    adzuna_app_id: str = ""
+    adzuna_app_key: str = ""
+    adzuna_country: str = "it"
+    # Jooble: una chiave per dominio regionale; l'Italia usa it.jooble.org.
+    jooble_api_key: str = ""
+    jooble_host: str = "it.jooble.org"
+    # Careerjet: ``affid`` del conto partner, locale italiano.
+    careerjet_affid: str = ""
+    careerjet_locale: str = "it_IT"
+    # Jobicy: remoto, nessuna chiave; ``geo`` è il paese accettato.
+    jobicy_geo: str = "italy"
+    # inPA: concorsi della PA dalla REST pubblica di WordPress.
+    inpa_base_url: str = "https://www.inpa.gov.it/wp-json/wp/v2/posts"
 
     # --- Orchestration ---------------------------------------------------
     step_timeout_seconds: float = 120.0

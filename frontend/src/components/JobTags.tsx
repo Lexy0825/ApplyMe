@@ -11,9 +11,10 @@ const TAG_CLASSES = [
 ];
 
 function sourceClass(source: Job["source"]): string {
-  if (source === "Arbeitnow") return TAG_CLASSES[1];
-  if (source === "Remotive") return TAG_CLASSES[0];
-  if (source === "Indeed") return TAG_CLASSES[3];
+  if (source === "Remotive" || source === "Adzuna") return TAG_CLASSES[0];
+  if (source === "Arbeitnow" || source === "Jooble" || source === "Jobicy") return TAG_CLASSES[1];
+  if (source === "Careerjet" || source === "Indeed") return TAG_CLASSES[3];
+  if (source === "inPA") return TAG_CLASSES[2];
   return TAG_CLASSES[4];
 }
 

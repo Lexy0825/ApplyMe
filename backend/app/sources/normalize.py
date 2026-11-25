@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from datetime import UTC, datetime
 from typing import Any
 
 from app.core.time import to_iso
@@ -53,6 +54,29 @@ def _to_number(raw: str, thousand: str | None) -> float:
         return float(cleaned)
     except ValueError:
         return 0.0
+
+
+def parse_date(value: object) -> datetime | None:
+    """Data ISO di una fonte, sempre in UTC; ``None`` se non è una data.
+
+    Le fonti alternano ``Z``, offset espliciti e stringhe senza fuso: una data
+    senza fuso viene letta come UTC, mai come ora locale del server.
+    """
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+
+
+def parse_number(value: object) -> float | None:
+    """Numero da un campo JSON che può arrivare stringa, vuoto o assente."""
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
 
 
 def parse_salary(text: str | None) -> dict[str, Any]:

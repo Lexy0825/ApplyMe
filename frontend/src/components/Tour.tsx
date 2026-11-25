@@ -51,15 +51,7 @@ function useNarrowViewport(): boolean {
   return narrow;
 }
 
-export function Tour({
-  steps,
-  open,
-  onClose,
-}: {
-  steps: TourStep[];
-  open: boolean;
-  onClose: () => void;
-}) {
+export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => void }) {
   const navigate = useNavigate();
   const location = useLocation();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -71,22 +63,16 @@ export function Tour({
   const narrow = useNarrowViewport();
   const step = steps[index];
   const isLast = index === steps.length - 1;
+  const go = (delta: number) => setIndex((value) => clamp(value + delta, 0, steps.length - 1));
 
   useEffect(() => {
-    if (!open) return;
-    setIndex(0);
-    previousFocus.current = document.activeElement as HTMLElement | null;
-  }, [open]);
-
-  useEffect(() => {
-    if (!open || !step) return;
-    if (step.route && location.pathname !== step.route) {
+    if (step?.route && location.pathname !== step.route) {
       navigate(step.route);
     }
-  }, [open, step, location.pathname, navigate]);
+  }, [step, location.pathname, navigate]);
 
   useEffect(() => {
-    if (!open || !step) return;
+    if (!step) return;
     // Il target può non essere ancora montato (route lazy o primo paint):
     // finché non compare si riprova, altrimenti il popup resterebbe centrato
     // anche quando il target esiste davvero.
@@ -118,11 +104,11 @@ export function Tour({
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [open, step, location.pathname]);
+  }, [step, location.pathname]);
 
   useEffect(() => {
-    if (!open) return;
     const dialog = dialogRef.current;
+    previousFocus.current = document.activeElement as HTMLElement | null;
     dialog?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -132,12 +118,12 @@ export function Tour({
       }
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        setIndex((value) => Math.min(value + 1, steps.length - 1));
+        go(1);
         return;
       }
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        setIndex((value) => Math.max(value - 1, 0));
+        go(-1);
         return;
       }
       if (event.key !== "Tab" || !dialog) return;
@@ -168,9 +154,9 @@ export function Tour({
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      previousFocus.current?.focus?.();
+      previousFocus.current?.focus();
     };
-  }, [open, steps.length]);
+  }, [steps.length]);
 
   const popup = useMemo(() => {
     // Sotto i 640px il popup è un bottom sheet: nessuno stile inline.
@@ -204,7 +190,7 @@ export function Tour({
     };
   }, [rect, narrow]);
 
-  if (!open || !step) return null;
+  if (!step) return null;
 
   return (
     <div className="fixed inset-0 z-[70]" aria-live="polite">
@@ -265,7 +251,7 @@ export function Tour({
         <div className="mt-4 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setIndex((value) => Math.max(value - 1, 0))}
+            onClick={() => go(-1)}
             disabled={index === 0}
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-ink-soft hover:bg-pop-soft disabled:opacity-35"
           >
@@ -281,7 +267,7 @@ export function Tour({
             </button>
             <button
               type="button"
-              onClick={() => (isLast ? onClose() : setIndex((value) => value + 1))}
+              onClick={() => (isLast ? onClose() : go(1))}
               className="inline-flex items-center gap-1 rounded-md bg-pop px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-pop-hover"
             >
               {isLast ? "Fine" : "Avanti"}

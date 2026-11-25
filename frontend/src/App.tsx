@@ -21,6 +21,13 @@ const Profilo = lazy(() => import("./pages/Profilo"));
 const Ricerca = lazy(() => import("./pages/Ricerca"));
 const Tailoring = lazy(() => import("./pages/Tailoring"));
 
+// Pagine pubbliche: prezzi e documenti legali (GDPR, cookie, AI Act).
+const Prezzi = lazy(() => import("./pages/Prezzi"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Cookie = lazy(() => import("./pages/Cookie"));
+const Termini = lazy(() => import("./pages/Termini"));
+const AiAct = lazy(() => import("./pages/AiAct"));
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const location = useLocation();
@@ -46,6 +53,11 @@ export default function App() {
           <Route path="iscriviti" element={<Iscriviti />} />
           <Route path="conferma-email" element={<ConfermaEmail />} />
           <Route path="auth/conferma" element={<ConfermaAccount />} />
+          <Route path="prezzi" element={<Prezzi />} />
+          <Route path="privacy" element={<Privacy />} />
+          <Route path="cookie" element={<Cookie />} />
+          <Route path="termini" element={<Termini />} />
+          <Route path="ai-act" element={<AiAct />} />
           <Route
             path="benvenuto"
             element={

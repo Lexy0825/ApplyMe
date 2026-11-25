@@ -9,7 +9,7 @@ import {
   TOUR_RESTART_EVENT,
 } from "../lib/visitor";
 import { readCookieConsent, COOKIE_CHANGE_EVENT } from "./CookieBanner";
-import { tourToAutoStart } from "../lib/tour";
+import { tourToAutoStart, type TourMode } from "../lib/tour";
 import { Tour, type TourStep } from "./Tour";
 
 const LANDING_STEPS: TourStep[] = [
@@ -77,10 +77,10 @@ const APP_STEPS: TourStep[] = [
     route: "/ricerca",
   },
   {
-    id: "cv-list",
+    id: "cv-content",
     title: "Versioni del CV",
     body: "Ogni adattamento crea una nuova versione: l’originale resta intatto e puoi approvare solo ciò che vuoi inviare.",
-    target: '[data-tour="cv-list"]',
+    target: '[data-tour="cv-content"]',
     route: "/cv",
   },
   {
@@ -103,8 +103,8 @@ export function TourHost() {
   const { session } = useAuth();
   const location = useLocation();
   const [cookieReady, setCookieReady] = useState(() => Boolean(readCookieConsent()));
-  const [mode, setMode] = useState<"landing" | "app" | null>(null);
-  const [open, setOpen] = useState(false);
+  // `null` = chiuso: uno stato solo, così non può esistere "aperto senza modalità".
+  const [mode, setMode] = useState<TourMode | null>(null);
 
   // ID anonimo casuale, solo locale: serve a distinguere un browser senza
   // usare IP o MAC (che non sarebbero né affidabili né leciti).
@@ -123,7 +123,7 @@ export function TourHost() {
   }, []);
 
   useEffect(() => {
-    if (open) return;
+    if (mode) return;
     const next = tourToAutoStart(
       {
         hasSession: Boolean(session),
@@ -132,31 +132,27 @@ export function TourHost() {
       },
       hasSeenTour,
     );
-    if (!next) return;
-    setMode(next);
-    setOpen(true);
-  }, [cookieReady, location.pathname, open, session]);
+    if (next) setMode(next);
+  }, [cookieReady, location.pathname, mode, session]);
 
   useEffect(() => {
     const restart = () => {
-      const next = session ? "app" : "landing";
+      const next: TourMode = session ? "app" : "landing";
       resetTour(next);
       setMode(next);
-      setOpen(true);
     };
     window.addEventListener(TOUR_RESTART_EVENT, restart);
     return () => window.removeEventListener(TOUR_RESTART_EVENT, restart);
   }, [session]);
 
-  if (!open || !mode) return null;
+  if (!mode) return null;
 
   return (
     <Tour
       steps={mode === "app" ? APP_STEPS : LANDING_STEPS}
-      open={open}
       onClose={() => {
         markTourSeen(mode);
-        setOpen(false);
+        setMode(null);
       }}
     />
   );

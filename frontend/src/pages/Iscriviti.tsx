@@ -181,7 +181,11 @@ export default function Iscriviti() {
             />
             <span>
               Accetto i <strong className="font-semibold text-ink">cookie necessari</strong> per
-              autenticazione, sicurezza e funzionamento del servizio.
+              autenticazione, sicurezza e funzionamento del servizio. Vedi la{" "}
+              <a className="underline underline-offset-4" href="/cookie">
+                cookie policy
+              </a>
+              .
             </span>
           </label>
           <label className="mt-3 flex items-start gap-3 text-[12px] leading-relaxed text-ink-soft">
@@ -194,8 +198,17 @@ export default function Iscriviti() {
             <span>
               Accetto di ricevere <strong className="font-semibold text-ink">email di marketing</strong>{" "}
               e aggiornamenti da ApplyMe. Il consenso è facoltativo e separato dai cookie necessari.
+              Vedi l&apos;<a className="underline underline-offset-4" href="/privacy">informativa privacy</a>.
             </span>
           </label>
+
+          <p className="mt-3 text-[11.5px] leading-relaxed text-ink-soft">
+            Creando l&apos;account dichiari di avere almeno 18 anni e di accettare i{" "}
+            <a className="underline underline-offset-4" href="/termini">termini di servizio</a> e
+            l&apos;<a className="underline underline-offset-4" href="/privacy">informativa privacy</a>.
+            Il trattamento dei dati con intelligenza artificiale è descritto in{" "}
+            <a className="underline underline-offset-4" href="/ai-act">Trasparenza AI</a>.
+          </p>
 
           <div className="mt-4 border-t border-rule pt-3">
             <div className="flex flex-wrap items-end justify-between gap-2">

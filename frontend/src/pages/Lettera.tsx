@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Mail } from "lucide-react";
+import { Download, Mail } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button, buttonClass } from "../components/Button";
@@ -46,6 +46,20 @@ export default function Lettera() {
   const [recipient, setRecipient] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  async function downloadPdf() {
+    if (!letter?.id) return;
+    setDownloading(true);
+    setActionError(null);
+    try {
+      await api.downloadLetterPdf(letter.id, `lettera-${jobId || "applyme"}.pdf`);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Il PDF non è disponibile.");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   useEffect(() => {
     if (letter) setText(letter.content);
@@ -273,6 +287,14 @@ export default function Lettera() {
               disabled={text.trim().length < 80 || approving || letter.status === "approved"}
             >
               {approving ? "Approvazione…" : letter.status === "approved" ? "Approvata" : "Approva lettera"}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => void downloadPdf()}
+              disabled={downloading || !letter.id}
+            >
+              <Download size={15} aria-hidden />
+              {downloading ? "Preparo il PDF…" : "Scarica PDF"}
             </Button>
           </div>
 

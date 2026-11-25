@@ -13,7 +13,7 @@ import re
 from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, Response, status
 
 from app.api.deps import (
     execute_started_run,
@@ -496,3 +496,30 @@ def parse_document(
         ttl_hours=settings.idempotency_ttl_hours,
     )
     return CvVersionOut.model_validate(body)
+
+
+@router.post(
+    "/versions/{version_id}/render",
+    summary="Render a CV version to PDF through the PDF Agent",
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def render_version(
+    version_id: str,
+    user: Annotated[Any, Depends(require_user)],
+    client: Annotated[Any, Depends(user_client)],
+) -> Response:
+    """Rende una versione del CV in PDF: sempre un documento nuovo, mai un sovrascrittura."""
+    from app.pdf_agent import PdfAgentError, get_pdf_agent_client, to_api_error
+
+    row = CvVersionRepository(client, str(user.user_id)).get(version_id, columns=VERSION_COLUMNS)
+    if not row:
+        raise errors.not_found("cv_version", version_id)
+    content = row.get("content") or {}
+    if not content:
+        raise errors.conflict("La versione del CV è vuota: non c'è nulla da rendere.")
+
+    try:
+        pdf_bytes = get_pdf_agent_client().render(content)
+    except PdfAgentError as exc:
+        raise to_api_error(exc) from exc
+    return Response(content=pdf_bytes, media_type="application/pdf")

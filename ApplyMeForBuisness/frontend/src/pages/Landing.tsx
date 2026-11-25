@@ -26,6 +26,9 @@ export default function Landing() {
             <Link to="/iscriviti" className="button button-large">
               Richiedi accesso business <ArrowRight size={17} />
             </Link>
+            <Link to="/prezzi" className="text-link">
+              Vedi prezzi e piani
+            </Link>
             <Link to="/accedi" className="text-link">
               Hai già un account? Accedi
             </Link>

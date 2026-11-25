@@ -10,6 +10,7 @@ import JobNew from "./pages/JobNew";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Onboarding from "./pages/Onboarding";
+import Pricing from "./pages/Pricing";
 import Signup from "./pages/Signup";
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/accedi" element={<Login />} />
         <Route path="/iscriviti" element={<Signup />} />
         <Route path="/conferma" element={<Confirm />} />
+        <Route path="/prezzi" element={<Pricing />} />
       </Route>
       <Route element={<Protected />}>
         <Route element={<AppShell />}>

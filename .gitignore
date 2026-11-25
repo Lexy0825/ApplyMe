@@ -23,3 +23,6 @@ backend/.tmp_mock_smtp.py
 supabase/.temp/
 .backend-venv/
 *.log
+
+# Dashboard di simulazione locale (non versionata)
+simulation.html

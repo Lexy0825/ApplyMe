@@ -88,3 +88,112 @@ def test_compat_search_returns_fixture_jobs(search_client, rsa_private_pem):
     body = response.json()
     assert "listings" in body
     assert len(body["listings"]) >= 1
+
+# --- /api/jobs/{id}/contact ------------------------------------------------
+
+def _seed_job(client, *, url: str) -> str:
+    """Inserisce un annuncio nel finto database e restituisce il suo id."""
+    from uuid import uuid4
+
+    job_id = str(uuid4())
+    stamp = "2026-11-20T09:00:00+00:00"
+    client.fake_db.table("jobs").rows.append(
+        {
+            "id": job_id,
+            "source_id": "remotive",
+            "external_id": job_id,
+            "dedup_key": job_id,
+            "title": "Product Designer",
+            "company": "Acme",
+            "location": "Milano",
+            "remote": True,
+            "url": url,
+            "description": "Design system e ricerca utente.",
+            "salary_min": None,
+            "salary_max": None,
+            "salary_currency": None,
+            "salary_period": None,
+            "salary_is_estimate": False,
+            "posted_at": stamp,
+            "first_seen_at": stamp,
+            "last_seen_at": stamp,
+            "is_active": True,
+            "raw": {},
+            "created_at": stamp,
+            "updated_at": stamp,
+        }
+    )
+    return job_id
+
+
+def test_contact_endpoint_returns_the_mailto_from_the_listing(
+    search_client, rsa_private_pem, monkeypatch
+):
+    from app.integrations import contact as contact_module
+
+    job_id = _seed_job(search_client, url="https://acme.example/jobs/1")
+    page = '<main><a href="mailto:jobs%40acme.it?subject=Candidatura">Scrivici</a></main>'
+
+    def fake_read(url: str) -> tuple[str, str]:
+        return url, page
+
+    monkeypatch.setattr(contact_module, "_read_page", fake_read)
+
+    token = make_rs256_token(rsa_private_pem, iss="https://example.supabase.co/auth/v1")
+    response = search_client.get(
+        f"/api/jobs/{job_id}/contact",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["emails"] == ["jobs@acme.it"]
+    assert body["method"] == "email"
+    assert body["source"] == "mailto"
+    assert body["sourceUrl"] == "https://acme.example/jobs/1"
+
+
+def test_contact_endpoint_falls_back_to_the_apply_form(
+    search_client, rsa_private_pem, monkeypatch
+):
+    from app.integrations import contact as contact_module
+
+    job_id = _seed_job(search_client, url="https://acme.example/jobs/2")
+    page = '<a href="https://boards.greenhouse.io/acme/jobs/42">Candidati ora</a>'
+
+    monkeypatch.setattr(contact_module, "_read_page", lambda url: (url, page))
+
+    token = make_rs256_token(rsa_private_pem, iss="https://example.supabase.co/auth/v1")
+    response = search_client.get(
+        f"/api/jobs/{job_id}/contact",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["emails"] == []
+    assert body["method"] == "form"
+    assert body["applyUrl"] == "https://boards.greenhouse.io/acme/jobs/42"
+
+
+def test_contact_endpoint_requires_authentication(search_client):
+    job_id = _seed_job(search_client, url="https://acme.example/jobs/3")
+
+    response = search_client.get(f"/api/jobs/{job_id}/contact")
+
+    assert response.status_code == 401
+
+
+def test_contact_endpoint_returns_404_for_an_unknown_job(
+    search_client, rsa_private_pem
+):
+    from uuid import uuid4
+
+    token = make_rs256_token(rsa_private_pem, iss="https://example.supabase.co/auth/v1")
+    response = search_client.get(
+        f"/api/jobs/{uuid4()}/contact",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"

@@ -7,6 +7,7 @@ is stored once, while each fetch still produces its own immutable snapshot.
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import unicodedata
 from datetime import UTC, datetime
@@ -16,6 +17,7 @@ from app.core.time import to_iso
 from app.sources.base import RawListing
 
 _AMOUNT = re.compile(r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*([kK])?")
+_TAGS = re.compile(r"<[^>]+>")
 _CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP"}
 
 
@@ -25,6 +27,19 @@ def normalize_text(value: str | None) -> str:
     decomposed = unicodedata.normalize("NFKD", value)
     stripped = "".join(char for char in decomposed if not unicodedata.combining(char))
     return re.sub(r"\s+", " ", stripped).strip().lower()
+
+
+def plain_text(value: object) -> str:
+    """Testo leggibile da un campo che arriva con HTML o entità (`&hellip;`).
+
+    Le fonti JSON non sono coerenti: alcune mandano testo semplice, altre
+    un frammento HTML, altre ancora entità non decodificate che finirebbero
+    stampate così come sono nell'annuncio.
+    """
+    if not isinstance(value, str):
+        return ""
+    text = re.sub(r"\s+", " ", _TAGS.sub(" ", html.unescape(value))).strip()
+    return re.sub(r"\s+([.,;:!?])", r"\1", text)
 
 
 def dedup_key(listing: RawListing) -> str:

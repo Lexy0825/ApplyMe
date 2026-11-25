@@ -85,7 +85,7 @@ JOBICY_PAYLOAD = {
             "jobTitle": "Senior Product Designer",
             "companyName": "Doist",
             "jobGeo": "Italy",
-            "jobExcerpt": "Prodotto remoto per team distribuiti.",
+            "jobExcerpt": "Prodotto remoto per team distribuiti&hellip; <b>full-time</b>.",
             "pubDate": "2026-11-13 08:00:00",
             "annualSalaryMin": "70000",
             "annualSalaryMax": "90000",
@@ -196,6 +196,8 @@ def test_jobicy_filters_on_italy_without_a_key(monkeypatch):
     assert listings[0].company == "Doist"
     assert listings[0].salary_min == 70000
     assert listings[0].salary_period == "year"
+    # Entità e tag non devono arrivare all'annuncio così come sono.
+    assert listings[0].description == "Prodotto remoto per team distribuiti… full-time."
 
 
 INPA_PAYLOAD = [

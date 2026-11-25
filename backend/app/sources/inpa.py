@@ -7,26 +7,14 @@ il ``robots.txt`` consente tutti i percorsi tranne l'area di amministrazione.
 
 from __future__ import annotations
 
-import html
-import re
-
 import httpx
 
 from app.sources.base import BaseSource, RawListing, SearchQuery, SourceUnavailable
-from app.sources.normalize import parse_date
+from app.sources.normalize import parse_date, plain_text
 
 DEFAULT_URL = "https://www.inpa.gov.it/wp-json/wp/v2/posts"
 _FIELDS = "id,date,link,title,excerpt"
-_TAGS = re.compile(r"<[^>]+>")
 _USER_AGENT = "ApplyMe/0.1 (+https://applyme.example)"
-
-
-def _plain(value: object) -> str:
-    """Testo leggibile da un campo WordPress ``{"rendered": "<p>…</p>"}``."""
-    if not isinstance(value, str):
-        return ""
-    text = re.sub(r"\s+", " ", _TAGS.sub(" ", html.unescape(value))).strip()
-    return re.sub(r"\s+([.,;:!?])", r"\1", text)
 
 
 class InpaSource(BaseSource):
@@ -72,7 +60,7 @@ class InpaSource(BaseSource):
         for row in payload:
             if not isinstance(row, dict):
                 continue
-            title = _plain((row.get("title") or {}).get("rendered"))
+            title = plain_text((row.get("title") or {}).get("rendered"))
             if not title:
                 continue
             listings.append(
@@ -81,7 +69,7 @@ class InpaSource(BaseSource):
                     external_id=str(row.get("id") or row.get("link") or title),
                     title=title,
                     url=row.get("link"),
-                    description=_plain((row.get("excerpt") or {}).get("rendered")) or None,
+                    description=plain_text((row.get("excerpt") or {}).get("rendered")) or None,
                     posted_at=parse_date(row.get("date")),
                     mode="live",
                     verified=True,

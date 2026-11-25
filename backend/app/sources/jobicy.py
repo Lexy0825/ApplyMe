@@ -10,7 +10,7 @@ from __future__ import annotations
 import httpx
 
 from app.sources.base import BaseSource, RawListing, SearchQuery, SourceUnavailable
-from app.sources.normalize import parse_date, parse_number
+from app.sources.normalize import parse_date, parse_number, plain_text
 
 API_URL = "https://jobicy.com/api/v2/remote-jobs"
 
@@ -52,7 +52,7 @@ class JobicySource(BaseSource):
         return listings
 
     def _map(self, row: dict) -> RawListing | None:
-        title = (row.get("jobTitle") or "").strip()
+        title = plain_text(row.get("jobTitle"))
         if not title:
             return None
         currency = (row.get("salaryCurrency") or "").strip().upper() or None
@@ -66,7 +66,8 @@ class JobicySource(BaseSource):
             location=row.get("jobGeo") or None,
             remote=True,
             url=row.get("url"),
-            description=row.get("jobExcerpt") or row.get("jobDescription"),
+            # Gli excerpt arrivano con entità (`&hellip;`) e i description in HTML.
+            description=plain_text(row.get("jobExcerpt") or row.get("jobDescription")) or None,
             salary_min=salary_min,
             salary_max=salary_max,
             salary_currency=currency if (salary_min or salary_max) else None,

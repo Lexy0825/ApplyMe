@@ -238,7 +238,7 @@ export default function Ricerca() {
    * Le parole chiave restano: sono l'intenzione dell'utente, non un filtro
    * dedotto.
    */
-  function widenFilters() {
+  function widenFilters(queryOverride?: string) {
     const widened: SearchFilters = {
       ...form,
       location: "Tutte",
@@ -253,8 +253,9 @@ export default function Ricerca() {
       workModes: [...ALL_WORK_MODES],
       remoteOnly: false,
     };
-    setForm(widened);
-    setApplied(widened);
+    const next = queryOverride ? { ...widened, query: queryOverride } : widened;
+    setForm(next);
+    setApplied(next);
   }
 
   async function saveFilters() {
@@ -327,6 +328,17 @@ export default function Ricerca() {
     counts.keywords && applied.query
       ? [...activeProfileFilters, { key: "keywords", label: `Parole chiave: «${applied.query}»` }]
       : activeProfileFilters;
+  const suggestion = impact?.keywordSuggestion ?? null;
+
+  /**
+   * Riprova con la parola suggerita dal backend, allargando anche i filtri:
+   * se la frase non trova nulla e i filtri scartano tutto, cambiare solo la
+   * parola lascerebbe l'utente di nuovo a zero.
+   */
+  function retryWithBroaderKeywords() {
+    if (!suggestion) return;
+    widenFilters(suggestion.keyword);
+  }
 
   return (
     <>
@@ -673,6 +685,14 @@ export default function Ricerca() {
                   ? "Questi i filtri in gioco, con quanti annunci ha escluso ciascuno quando il dato c'è:"
                   : "Non ci sono filtri da allargare: prova parole chiave più ampie o più fonti."}
               </p>
+              {suggestion ? (
+                <p className="mt-2 text-[13px] leading-relaxed">
+                  La frase «{applied.query}» non compare in nessun annuncio, mentre «
+                  {suggestion.keyword}» compare nel titolo di {suggestion.matches}{" "}
+                  {suggestion.matches === 1 ? "annuncio" : "annunci"} già scaricati. Il pulsante
+                  qui sotto usa quella parola e allarga anche i filtri del profilo.
+                </p>
+              ) : null}
               {shownFilters.length > 0 ? (
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {shownFilters.map((item) => (
@@ -692,9 +712,25 @@ export default function Ricerca() {
           ) : null}
           <EmptyState
             title="Nessun annuncio con questi filtri"
-            description="Allarga i filtri del profilo con un clic: località, seniority, stipendio, competenze e data vengono rimossi, le parole chiave restano."
+            description={
+              suggestion
+                ? "Riprova con la parola più ampia suggerita sopra (allarga anche i filtri) oppure allarga solo i filtri."
+                : "Allarga i filtri del profilo con un clic: località, seniority, stipendio, competenze e data vengono rimossi, le parole chiave restano."
+            }
             action={
-              <Button onClick={widenFilters}>Allarga i filtri e cerca</Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {suggestion ? (
+                  <Button onClick={retryWithBroaderKeywords}>
+                    Riprova con «{suggestion.keyword}»
+                  </Button>
+                ) : null}
+                <Button
+                  variant={suggestion ? "secondary" : "primary"}
+                  onClick={() => widenFilters()}
+                >
+                  {suggestion ? "Allarga solo i filtri" : "Allarga i filtri e cerca"}
+                </Button>
+              </div>
             }
           />
         </div>

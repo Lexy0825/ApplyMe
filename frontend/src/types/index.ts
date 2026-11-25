@@ -16,6 +16,8 @@ export interface SearchFilterImpact {
   dropped: number;
   /** Id criterio → annunci esclusi da quel criterio. */
   byFilter: Record<string, number>;
+  /** Parola più ampia da riprovare quando è la frase a non trovare nulla. */
+  keywordSuggestion?: { keyword: string; matches: number } | null;
 }
 
 export interface ApiResult<T> {

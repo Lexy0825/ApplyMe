@@ -410,11 +410,16 @@ export const api = {
       .filter((source) => source.status === "disabled" || source.status === "unavailable")
       .map((source) => SOURCE_LABELS[String(source.source_id ?? "").toLowerCase()])
       .filter((name): name is JobSource => Boolean(name));
+    const suggested = result.filterImpact?.keywordSuggestion;
     const filterImpact = result.filterImpact
       ? {
           considered: Number(result.filterImpact.considered ?? 0),
           dropped: Number(result.filterImpact.dropped ?? 0),
           byFilter: result.filterImpact.byFilter ?? {},
+          keywordSuggestion:
+            suggested?.keyword ?
+              { keyword: suggested.keyword, matches: Number(suggested.matches ?? 0) }
+            : null,
         }
       : undefined;
     return {

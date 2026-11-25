@@ -75,6 +75,11 @@ def test_search_returns_fixture_jobs(search_client, rsa_private_pem):
                for w in (body.get("warnings") or [])) or len(body["listings"]) > 0
     sources = {r["source_id"]: r for r in body.get("sources", [])}
     assert "linkedin" in sources or "indeed" in sources
+    # /v1/search espone lo stesso impatto dei filtri della superficie compat.
+    impact = body["filter_impact"]
+    assert impact["considered"] >= len(body["listings"])
+    assert isinstance(impact["by_filter"], dict)
+    assert "keyword_suggestion" in impact
 
 
 def test_compat_search_returns_fixture_jobs(search_client, rsa_private_pem):

@@ -47,7 +47,7 @@ Tutti gli endpoint di questo gruppo hanno un rate limit per IP e rispondono
 ### Ricerca e annunci
 | Metodo | Percorso | Note |
 |---|---|---|
-| POST | `/search` | esegue run `search` e restituisce `SearchResultSet`; filtri supportati: `keywords`, `location`, `remote`, `salary_min`, `salary_currency`, `seniority`, `job_types`, `posted_within_days`, `sources`, `company`, `exclude_companies`, `exclude_keywords`, `skills`, `work_modes`, `limit` |
+| POST | `/search` | esegue run `search` e restituisce `SearchResultSet` con `filter_impact`; filtri supportati: `keywords`, `location`, `remote`, `salary_min`, `salary_currency`, `seniority`, `job_types`, `posted_within_days`, `sources`, `company`, `exclude_companies`, `exclude_keywords`, `skills`, `work_modes`, `limit` |
 | GET | `/search/filters` | proposta modificabile ricavata dal profilo CV; alla prima chiamata viene salvata in `profiles.preferences.search_filters` |
 | POST | `/search/filters/regenerate` | rigenera la proposta dal profilo corrente |
 | PUT | `/search/filters` | salva i filtri modificati dall'utente in `profiles.preferences` |
@@ -60,6 +60,26 @@ Tutti gli endpoint di questo gruppo hanno un rate limit per IP e rispondono
 | GET | `/jobs/{id}/snapshots` | storico immutabile dei fetch |
 | GET | `/jobs/{id}/estimate` | stime con provenienza e scadenza |
 | POST/DELETE | `/jobs/{id}/save` | |
+
+#### Impatti dei filtri (`filter_impact`)
+
+`POST /search` restituisce sempre `filter_impact`, così una ricerca vuota può
+spiegare il perché invece di mostrare solo «0 annunci»:
+
+| Campo | Tipo | Significato |
+|---|---|---|
+| `considered` | int | annunci restituiti dalle fonti prima dei filtri post-fetch |
+| `dropped` | int | annunci scartati dai filtri |
+| `by_filter` | object | id criterio → annunci esclusi: `keywords`, `work_modes`, `remote`, `company`, `exclude_companies`, `exclude_keywords`, `skills`, `seniority`, `job_types`, `salary`, `posted` |
+| `keyword_suggestion` | object \| null | `{"keyword": "designer", "matches": 12}`: una parola più ampia da riprovare, con quanti annunci già scaricati la contengono (nel titolo se possibile). Presente solo quando è `keywords` a scartare tutto; privilegia il nome del ruolo, cioè l'ultima parola della query |
+
+Un filtro non scarta mai un annuncio per un valore che la fonte non dichiara
+(stipendio, contratto, data): `by_filter` conta solo gli scarti reali, quindi la
+somma può essere inferiore a `dropped` quando un annuncio viola più criteri.
+
+`GET /api/jobs/search` espone lo stesso dato in camelCase come `filterImpact`
+(`byFilter`, `keywordSuggestion`), ed è quello che usa l'interfaccia per
+proporre «Allarga i filtri e cerca» e «Riprova con «designer»».
 
 ### Ranking
 | Metodo | Percorso | Note |

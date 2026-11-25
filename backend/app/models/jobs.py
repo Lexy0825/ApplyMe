@@ -112,8 +112,31 @@ class SourceRunReport(BaseModel):
     duration_ms: int = 0
 
 
+class KeywordSuggestion(BaseModel):
+    """Una parola più ampia da provare quando la frase non trova nulla."""
+
+    keyword: str
+    matches: int = 0
+
+
+class FilterImpact(BaseModel):
+    """Perché una ricerca può tornare vuota.
+
+    ``considered`` sono gli annunci restituiti dalle fonti prima dei filtri
+    post-fetch, ``dropped`` quelli scartati, ``by_filter`` il conteggio per
+    criterio. ``keyword_suggestion`` c'è solo quando è la frase di ricerca a
+    scartare tutto.
+    """
+
+    considered: int = 0
+    dropped: int = 0
+    by_filter: dict[str, int] = Field(default_factory=dict)
+    keyword_suggestion: KeywordSuggestion | None = None
+
+
 class SearchResultSet(BaseModel):
     query: str
     listings: list[JobOut] = Field(default_factory=list)
     sources: list[SourceRunReport] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    filter_impact: FilterImpact = Field(default_factory=FilterImpact)

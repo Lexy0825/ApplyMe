@@ -224,6 +224,7 @@ def compat_search(
             "considered": int(agent_output.get("considered") or 0),
             "dropped": int(filtered_out.get("total") or 0),
             "byFilter": filtered_out.get("by_filter") or {},
+            "keywordSuggestion": filtered_out.get("keyword_suggestion"),
         },
         "run_id": str(final["id"]),
         "run_state": final.get("state"),

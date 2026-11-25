@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from app.agents.job_search import (
     _inferred_job_types,
     _interleave_sources,
+    broaden_keywords,
     filter_failures,
     matches_listing_filters,
 )
@@ -200,6 +201,37 @@ def test_filter_failures_name_every_cutting_criterion():
         "salary",
         "posted",
     }
+
+
+def test_broader_keyword_is_the_one_with_more_listings():
+    listings = [
+        _listing(title="Product Designer", company="Aurora Labs"),
+        _listing(title="Senior Designer", company="Northwind"),
+        _listing(title="Design Ops", company="Studio Kite"),
+    ]
+
+    assert broaden_keywords("Product Designer", listings) == {"keyword": "designer", "matches": 2}
+
+
+def test_broader_keyword_prefers_the_role_word_over_a_more_common_modifier():
+    listings = [
+        _listing(title="Product Manager"),
+        _listing(title="Product Owner"),
+        _listing(title="Senior Designer"),
+    ]
+
+    # "product" compare in due titoli su tre, ma il ruolo è "designer".
+    assert broaden_keywords("Product Designer", listings) == {
+        "keyword": "designer",
+        "matches": 1,
+    }
+
+
+def test_broader_keyword_ignores_short_tokens_and_missing_words():
+    listings = [_listing(title="Backend Developer")]
+
+    assert broaden_keywords("Go Lang", listings) is None
+    assert broaden_keywords("Product Designer", listings) is None
 
 
 def test_filter_failures_is_empty_for_a_matching_listing():

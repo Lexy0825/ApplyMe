@@ -24,7 +24,9 @@ from app.db.repositories.profiles import ProfileFactRepository, ProfileRepositor
 from app.db.repositories.searches import SearchRepository
 from app.models.enums import RunKind
 from app.models.jobs import (
+    FilterImpact,
     JobSearchFilters,
+    KeywordSuggestion,
     SearchCreate,
     SearchFiltersProposal,
     SearchFiltersUpdate,
@@ -85,11 +87,23 @@ def search_now(
         for item in (agent_output.get("sources") or [])
         if isinstance(item, dict)
     ]
+    filtered_out = agent_output.get("filtered_out") or {}
+    suggestion = filtered_out.get("keyword_suggestion")
     return SearchResultSet(
         query=payload.keywords,
         listings=listings,
         sources=reports,
         warnings=list(search_output.get("warnings") or agent_output.get("warnings") or []),
+        filter_impact=FilterImpact(
+            considered=int(agent_output.get("considered") or 0),
+            dropped=int(filtered_out.get("total") or 0),
+            by_filter=dict(filtered_out.get("by_filter") or {}),
+            keyword_suggestion=(
+                KeywordSuggestion.model_validate(suggestion)
+                if isinstance(suggestion, dict)
+                else None
+            ),
+        ),
     )
 
 

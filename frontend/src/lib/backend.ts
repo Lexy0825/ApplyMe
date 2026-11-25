@@ -52,6 +52,7 @@ export interface BackendSearchResultSet {
     considered?: number;
     dropped?: number;
     byFilter?: Record<string, number>;
+    keywordSuggestion?: { keyword?: string; matches?: number } | null;
   };
 }
 

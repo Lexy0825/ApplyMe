@@ -241,6 +241,40 @@ def matches_listing_filters(listing: RawListing, filters: dict[str, Any]) -> boo
     return not filter_failures(listing, filters)
 
 
+def broaden_keywords(keywords: str, listings: list[RawListing]) -> dict[str, Any] | None:
+    """La parola della query che compare in più annunci.
+
+    Serve quando la frase intera non trova nulla ("Product Designer" su fonti
+    che intitolano "Designer"): invece di lasciare l'utente a indovinare si
+    propone la parola con più riscontri, con il numero di annunci che la
+    contengono.
+    """
+    words: list[str] = []
+    for raw in re.split(r"[^\w]+", keywords):
+        token = raw.lower()
+        if len(token) >= 3 and not token.isdigit() and token not in words:
+            words.append(token)
+    if not words:
+        return None
+    # Il nome del ruolo è l'ultima parola ("Product Designer" → "designer"):
+    # "product" compare in più titoli, ma porta a un altro lavoro.
+    head = words[-1]
+    titles = [(listing.title or "").lower() for listing in listings]
+    if any(head in title for title in titles):
+        return {"keyword": head, "matches": sum(1 for title in titles if head in title)}
+
+    in_title = {token: sum(1 for title in titles if token in title) for token in words}
+    titled = {token: count for token, count in in_title.items() if count > 0}
+    pool = titled or {
+        token: sum(1 for listing in listings if token in _listing_text(listing))
+        for token in words
+    }
+    best = max(pool, key=lambda token: (pool[token], len(token)))
+    if pool[best] == 0:
+        return None
+    return {"keyword": best, "matches": pool[best]}
+
+
 def _source_warnings(reports: list[Any]) -> list[str]:
     """Una fonte spenta per chiave mancante non è un guasto: resta nel catalogo."""
     return [
@@ -285,15 +319,19 @@ class JobSearchAgent:
         )
         # Una sola passata: si contano i motivi di scarto, così la UI può dire
         # quale filtro sta tagliando quando la ricerca torna vuota.
+        considered_listings = list(listings)
         kept: list[RawListing] = []
         rejected: Counter[str] = Counter()
-        for listing in listings:
+        for listing in considered_listings:
             failures = filter_failures(listing, filters)
             if failures:
                 rejected.update(failures)
             else:
                 kept.append(listing)
-        considered = len(listings)
+        considered = len(considered_listings)
+        suggestion = (
+            broaden_keywords(keywords, considered_listings) if rejected.get("keywords") else None
+        )
         listings = _interleave_sources(kept)[:limit]
 
         stored = ctx.data.save_jobs(listings) if listings else []
@@ -312,6 +350,7 @@ class JobSearchAgent:
                 "filtered_out": {
                     "total": considered - len(kept),
                     "by_filter": dict(rejected),
+                    "keyword_suggestion": suggestion,
                 },
                 "job_ids": [row.get("id") for row in stored],
                 "sources": [report.model_dump(mode="json") for report in reports],

@@ -18,7 +18,7 @@ from app.sources.base import (
     SourceDisabled,
     SourceUnavailable,
 )
-from app.sources.normalize import parse_date, parse_salary
+from app.sources.normalize import parse_date, parse_salary, plain_text
 
 API_URL = "https://public.api.careerjet.net/search"
 _LOOPBACK_IP = "127.0.0.1"
@@ -95,7 +95,7 @@ class CareerjetSource(BaseSource):
             company=row.get("company") or None,
             location=row.get("locations") or None,
             url=row.get("url"),
-            description=row.get("description"),
+            description=plain_text(row.get("description")) or None,
             salary_min=salary["salary_min"],
             salary_max=salary["salary_max"],
             salary_currency=salary["salary_currency"],

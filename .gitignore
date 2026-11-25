@@ -26,3 +26,6 @@ supabase/.temp/
 
 # Dashboard di simulazione locale (non versionata)
 simulation.html
+
+# Log e script dei servizi di sviluppo avviati in locale
+.runtime/

@@ -17,7 +17,7 @@ from app.sources.base import (
     SourceDisabled,
     SourceUnavailable,
 )
-from app.sources.normalize import parse_date, parse_number
+from app.sources.normalize import parse_date, parse_number, plain_text
 
 API_URL = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
 
@@ -101,7 +101,7 @@ class AdzunaSource(BaseSource):
             location=location,
             remote="remote" in f"{title} {location or ''}".lower() or None,
             url=row.get("redirect_url"),
-            description=row.get("description"),
+            description=plain_text(row.get("description")) or None,
             salary_min=salary_min,
             salary_max=salary_max,
             salary_currency="EUR" if (salary_min or salary_max) else None,

@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 
 from app.sources.base import BaseSource, RawListing, SearchQuery, SourceUnavailable
-from app.sources.normalize import parse_salary
+from app.sources.normalize import parse_salary, plain_text
 
 API_URL = "https://www.arbeitnow.com/api/job-board-api"
 
@@ -91,7 +91,7 @@ class ArbeitnowSource(BaseSource):
             location=(row.get("location") or None),
             remote=bool(row.get("remote")),
             url=row.get("url"),
-            description=row.get("description"),
+            description=plain_text(row.get("description")) or None,
             salary_min=salary["salary_min"],
             salary_max=salary["salary_max"],
             salary_currency=salary["salary_currency"],

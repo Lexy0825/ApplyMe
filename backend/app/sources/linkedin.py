@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.sources.base import BaseSource, RawListing, SearchQuery, SourceUnavailable
-from app.sources.normalize import parse_salary
+from app.sources.normalize import parse_salary, plain_text
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "linkedin_sample.json"
 
@@ -52,7 +52,7 @@ class LinkedInSource(BaseSource):
                     location=row.get("location"),
                     remote=row.get("remote"),
                     url=None,
-                    description=row.get("description"),
+                    description=plain_text(row.get("description")) or None,
                     salary_min=salary["salary_min"],
                     salary_max=salary["salary_max"],
                     salary_currency=salary["salary_currency"],

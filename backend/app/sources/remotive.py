@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 
 from app.sources.base import BaseSource, RawListing, SearchQuery, SourceUnavailable
-from app.sources.normalize import parse_salary
+from app.sources.normalize import parse_salary, plain_text
 
 API_URL = "https://remotive.com/api/remote-jobs"
 
@@ -81,7 +81,7 @@ class RemotiveSource(BaseSource):
             location=(row.get("candidate_required_location") or None),
             remote=True,
             url=row.get("url"),
-            description=row.get("description"),
+            description=plain_text(row.get("description")) or None,
             salary_min=salary["salary_min"],
             salary_max=salary["salary_max"],
             salary_currency=salary["salary_currency"],

@@ -16,7 +16,7 @@ from app.sources.base import (
     SourceDisabled,
     SourceUnavailable,
 )
-from app.sources.normalize import parse_date
+from app.sources.normalize import parse_date, plain_text
 
 API_URL = "https://{host}/api/{key}"
 
@@ -85,7 +85,7 @@ class JoobleSource(BaseSource):
             location=row.get("location") or None,
             remote="remote" in f"{title} {row.get('location') or ''}".lower() or None,
             url=row.get("link"),
-            description=row.get("snippet"),
+            description=plain_text(row.get("snippet")) or None,
             posted_at=parse_date(row.get("updated")),
             mode="live",
             verified=True,

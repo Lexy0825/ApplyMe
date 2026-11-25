@@ -172,6 +172,16 @@ def compat_search(
         kind=RunKind.SEARCH, intent={"filters": filters.model_dump(mode="json", exclude_none=True)}
     )
     final = execute_started_run(run_orchestrator, run, settings)
+    if final.get("state") == "failed":
+        # Senza questo controllo un passo fallito tornava 200 con liste vuote:
+        # la UI mostrava "0 annunci" invece dell'errore.
+        from app.core import errors
+
+        raise errors.ApiError(
+            502,
+            final.get("error_code") or errors.SOURCE_FAILED,
+            final.get("error_message") or "The search run failed.",
+        )
     steps = run_orchestrator.store.list_steps(str(final["id"]))
     search_output = next(
         (row.get("output") or {} for row in steps if row.get("step_key") == "job_search"), {}

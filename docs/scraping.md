@@ -91,6 +91,15 @@ Le fixture sono in `backend/app/sources/fixtures/*.json`: aziende e annunci
   query e il 429 di blocco è indistinguibile da "pochi risultati".
 - **InfoJobs Italia — chiuso** il 31 dicembre 2025: nessun lavoro da fare.
 
+## Aggiungere una fonte
+
+Una fonte nuova richiede due cose, non una: l'adattatore in
+`backend/app/sources/` e una riga nel catalogo `public.sources`
+(`supabase/migrations/0012_source_catalog_italy.sql` è l'esempio). `jobs.source_id`
+è una foreign key verso quel catalogo, quindi una fonte assente lì non fa
+fallire solo i propri annunci: fa fallire l'intero passo di ricerca con
+«jobs references a record that does not exist or is not visible».
+
 ## Nota legale
 
 L'uso delle API pubbliche resta soggetto ai termini delle rispettive

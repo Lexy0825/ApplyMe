@@ -48,6 +48,11 @@ export interface BackendSearchResultSet {
   listings: BackendJobOut[];
   warnings?: string[];
   sources?: { source_id?: string; status?: string }[];
+  filterImpact?: {
+    considered?: number;
+    dropped?: number;
+    byFilter?: Record<string, number>;
+  };
 }
 
 const SOURCE_LABELS: Record<string, JobSource> = {

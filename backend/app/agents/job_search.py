@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -144,54 +145,78 @@ def _work_mode_matches(listing: RawListing, work_modes: list[str]) -> bool:
     return "on-site" in work_modes or "hybrid" in work_modes
 
 
-def matches_listing_filters(listing: RawListing, filters: dict[str, Any]) -> bool:
+# Perché un annuncio è stato scartato, con un id stabile. Le etichette sono
+# nella UI: il backend non deve tradurre.
+FILTER_KEYS = (
+    "keywords",
+    "work_modes",
+    "remote",
+    "company",
+    "exclude_companies",
+    "exclude_keywords",
+    "skills",
+    "seniority",
+    "job_types",
+    "salary",
+    "posted",
+)
+
+
+def filter_failures(listing: RawListing, filters: dict[str, Any]) -> list[str]:
     """Apply filters that the public sources cannot express in their API.
 
     Unknown values are kept rather than hidden: a listing without a stated
     salary or contract type should not disappear just because a user set that
     filter. The UI explains which filters are approximate.
+
+    Returns the ids of the criteria that rejected the listing, so a search with
+    no results can say which filter is cutting instead of only "nessun
+    annuncio".
     """
     text = _listing_text(listing)
     title = listing.title or ""
+    failures: list[str] = []
+
     keywords = str(filters.get("keywords") or "").strip().lower()
+    # Remotive's free-text API also returns loosely related jobs. Enforce the
+    # stored query for every source instead of trusting the source.
     if keywords and keywords not in text:
-        # Remotive's free-text API also returns loosely related jobs. Enforce
-        # the stored query for every source instead of trusting the source.
-        return False
+        failures.append("keywords")
     if not _work_mode_matches(listing, [str(item) for item in filters.get("work_modes") or []]):
-        return False
+        failures.append("work_modes")
     if filters.get("remote") is True and not listing.remote:
-        return False
+        failures.append("remote")
     if filters.get("remote") is False and listing.remote:
-        return False
+        failures.append("remote")
 
     company = str(filters.get("company") or "").strip().lower()
     if company and company not in str(listing.company or "").lower():
-        return False
-    for excluded in filters.get("exclude_companies") or []:
-        if str(excluded).strip().lower() in str(listing.company or "").lower():
-            return False
-    for excluded in filters.get("exclude_keywords") or []:
-        if str(excluded).strip().lower() in text:
-            return False
+        failures.append("company")
+    if any(
+        str(excluded).strip().lower() in str(listing.company or "").lower()
+        for excluded in filters.get("exclude_companies") or []
+    ):
+        failures.append("exclude_companies")
+    if any(
+        str(excluded).strip().lower() in text for excluded in filters.get("exclude_keywords") or []
+    ):
+        failures.append("exclude_keywords")
 
     skills = [
-        str(skill).strip().lower()
-        for skill in filters.get("skills") or []
-        if str(skill).strip()
+        str(skill).strip().lower() for skill in filters.get("skills") or [] if str(skill).strip()
     ]
     if skills and not any(skill in text for skill in skills):
-        return False
+        failures.append("skills")
 
     seniority = str(filters.get("seniority") or "").strip().lower()
     if seniority and not _seniority_matches(title, seniority):
-        return False
+        failures.append("seniority")
 
     requested_types = {str(item).lower() for item in filters.get("job_types") or []}
     if requested_types:
         inferred = _inferred_job_types(listing)
         if inferred and not (requested_types & inferred):
-            return False
+            failures.append("job_types")
 
     minimum = filters.get("salary_min")
     target_currency = str(filters.get("salary_currency") or "EUR").upper()
@@ -199,7 +224,7 @@ def matches_listing_filters(listing: RawListing, filters: dict[str, Any]) -> boo
         annual, currency = _annual_salary(listing)
         if annual is not None and (currency or target_currency).upper() == target_currency:
             if annual < float(minimum):
-                return False
+                failures.append("salary")
 
     days = filters.get("posted_within_days")
     if days and listing.posted_at:
@@ -207,8 +232,13 @@ def matches_listing_filters(listing: RawListing, filters: dict[str, Any]) -> boo
         if posted.tzinfo is None:
             posted = posted.replace(tzinfo=UTC)
         if posted < datetime.now(UTC) - timedelta(days=int(days)):
-            return False
-    return True
+            failures.append("posted")
+    return failures
+
+
+def matches_listing_filters(listing: RawListing, filters: dict[str, Any]) -> bool:
+    """True quando l'annuncio supera tutti i filtri post-fetch."""
+    return not filter_failures(listing, filters)
 
 
 def _source_warnings(reports: list[Any]) -> list[str]:
@@ -253,13 +283,18 @@ class JobSearchAgent:
             source_ids=requested or None,
             timeout=ctx.settings.source_timeout_seconds,
         )
-        listings = _interleave_sources(
-            [
-                listing
-                for listing in listings
-                if matches_listing_filters(listing, filters)
-            ]
-        )[:limit]
+        # Una sola passata: si contano i motivi di scarto, così la UI può dire
+        # quale filtro sta tagliando quando la ricerca torna vuota.
+        kept: list[RawListing] = []
+        rejected: Counter[str] = Counter()
+        for listing in listings:
+            failures = filter_failures(listing, filters)
+            if failures:
+                rejected.update(failures)
+            else:
+                kept.append(listing)
+        considered = len(listings)
+        listings = _interleave_sources(kept)[:limit]
 
         stored = ctx.data.save_jobs(listings) if listings else []
         warnings = _source_warnings(reports)
@@ -273,6 +308,11 @@ class JobSearchAgent:
             output={
                 "found": len(listings),
                 "stored": len(stored),
+                "considered": considered,
+                "filtered_out": {
+                    "total": considered - len(kept),
+                    "by_filter": dict(rejected),
+                },
                 "job_ids": [row.get("id") for row in stored],
                 "sources": [report.model_dump(mode="json") for report in reports],
                 "warnings": warnings,

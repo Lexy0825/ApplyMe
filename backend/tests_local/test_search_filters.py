@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from app.agents.job_search import (
     _inferred_job_types,
     _interleave_sources,
+    filter_failures,
     matches_listing_filters,
 )
 from app.agents.search_filters import propose_search_filters
@@ -170,6 +171,42 @@ def test_post_filters_reject_salary_company_keyword_seniority_and_mode():
     assert matches_listing_filters(
         _listing(remote=True), {"work_modes": ["on-site", "hybrid"]}
     ) is False
+
+
+def test_filter_failures_name_every_cutting_criterion():
+    filters = {
+        "keywords": "designer",
+        "skills": ["figma"],
+        "seniority": "senior",
+        "job_types": ["part-time"],
+        "salary_min": 60000,
+        "salary_currency": "EUR",
+        "posted_within_days": 7,
+    }
+    listing = _listing(
+        title="Backend Developer",
+        description="Python APIs",
+        salary_min=30000,
+        salary_max=32000,
+        posted_at=datetime(2020, 1, 1, tzinfo=UTC),
+        raw={"job_types": ["Full Time"]},
+    )
+
+    assert set(filter_failures(listing, filters)) == {
+        "keywords",
+        "skills",
+        "seniority",
+        "job_types",
+        "salary",
+        "posted",
+    }
+
+
+def test_filter_failures_is_empty_for_a_matching_listing():
+    filters = {"keywords": "designer", "skills": ["figma"], "seniority": "senior"}
+
+    assert filter_failures(_listing(), filters) == []
+    assert matches_listing_filters(_listing(), filters) is True
 
 
 def test_contract_types_use_structured_fields_without_substring_false_positives():

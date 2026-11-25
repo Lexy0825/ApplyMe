@@ -9,12 +9,23 @@
 export type DataSource = "api";
 
 /** Dati ricevuti dal backend e relativi avvisi. */
+export interface SearchFilterImpact {
+  /** Annunci restituiti dalle fonti prima dei filtri post-fetch. */
+  considered: number;
+  /** Annunci scartati dai filtri. */
+  dropped: number;
+  /** Id criterio → annunci esclusi da quel criterio. */
+  byFilter: Record<string, number>;
+}
+
 export interface ApiResult<T> {
   data: T;
   source: DataSource;
   notice?: string;
   /** Fonti selezionate che non hanno girato: chiave mancante o guasto. */
   inactiveSources?: JobSource[];
+  /** Perché una ricerca può tornare vuota: conteggio per filtro. */
+  filterImpact?: SearchFilterImpact;
 }
 
 export type WorkMode = "on-site" | "hybrid" | "remote";

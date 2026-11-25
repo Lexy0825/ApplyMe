@@ -212,11 +212,19 @@ def compat_search(
         reverse=True,
     )
     listings = listings[: min(limit, 100)]
+    filtered_out = agent_output.get("filtered_out") or {}
     return {
         "query": keywords,
         "listings": listings,
         "sources": agent_output.get("sources") or [],
         "warnings": search_output.get("warnings") or agent_output.get("warnings") or [],
+        # Perché una ricerca può tornare vuota: quanti annunci sono arrivati
+        # dalle fonti e quale filtro li ha scartati.
+        "filterImpact": {
+            "considered": int(agent_output.get("considered") or 0),
+            "dropped": int(filtered_out.get("total") or 0),
+            "byFilter": filtered_out.get("by_filter") or {},
+        },
         "run_id": str(final["id"]),
         "run_state": final.get("state"),
     }

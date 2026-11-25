@@ -410,11 +410,19 @@ export const api = {
       .filter((source) => source.status === "disabled" || source.status === "unavailable")
       .map((source) => SOURCE_LABELS[String(source.source_id ?? "").toLowerCase()])
       .filter((name): name is JobSource => Boolean(name));
+    const filterImpact = result.filterImpact
+      ? {
+          considered: Number(result.filterImpact.considered ?? 0),
+          dropped: Number(result.filterImpact.dropped ?? 0),
+          byFilter: result.filterImpact.byFilter ?? {},
+        }
+      : undefined;
     return {
       data: result.listings.map((job) => mapJobOut(job)),
       source: "api",
       notice: warnings.length > 0 ? warnings.join(" ") : undefined,
       inactiveSources: inactiveSources.length > 0 ? inactiveSources : undefined,
+      filterImpact,
     };
   },
 

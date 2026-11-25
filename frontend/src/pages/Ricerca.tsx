@@ -232,6 +232,31 @@ export default function Ricerca() {
     setSaveError(null);
   }
 
+  /**
+   * Toglie i filtri che vengono dal profilo (località, seniority, stipendio,
+   * competenze, contratto, data, esclusioni) e rilancia subito la ricerca.
+   * Le parole chiave restano: sono l'intenzione dell'utente, non un filtro
+   * dedotto.
+   */
+  function widenFilters() {
+    const widened: SearchFilters = {
+      ...form,
+      location: "Tutte",
+      salaryMin: undefined,
+      seniority: "",
+      skills: [],
+      jobTypes: [],
+      postedWithinDays: undefined,
+      company: undefined,
+      excludeCompanies: [],
+      excludeKeywords: [],
+      workModes: [...ALL_WORK_MODES],
+      remoteOnly: false,
+    };
+    setForm(widened);
+    setApplied(widened);
+  }
+
   async function saveFilters() {
     setSaving(true);
     setSaveError(null);
@@ -266,6 +291,42 @@ export default function Ricerca() {
   }
 
   const resultCount = jobs.length;
+  const impact = result?.filterImpact;
+  const counts = impact?.byFilter ?? {};
+  const locationFilter = applied.location !== "Tutte" ? applied.location : null;
+  // I filtri che vengono dal profilo e che la ricerca sta usando adesso, con il
+  // numero di annunci che ciascuno ha escluso quando il backend lo sa.
+  const activeProfileFilters = [
+    locationFilter ? { key: "location", label: `Località: ${locationFilter}` } : null,
+    applied.seniority
+      ? { key: "seniority", label: `Seniority: ${seniorityLabels[applied.seniority]}` }
+      : null,
+    applied.salaryMin
+      ? { key: "salary", label: `Retribuzione: ${formatEuro(applied.salaryMin)}` }
+      : null,
+    applied.skills && applied.skills.length > 0
+      ? { key: "skills", label: `Competenze: ${applied.skills.join(", ")}` }
+      : null,
+    applied.jobTypes && applied.jobTypes.length > 0
+      ? { key: "job_types", label: `Contratto: ${applied.jobTypes.join(", ")}` }
+      : null,
+    applied.postedWithinDays
+      ? { key: "posted", label: `Pubblicati da ${applied.postedWithinDays} giorni` }
+      : null,
+    applied.company ? { key: "company", label: `Azienda: ${applied.company}` } : null,
+    applied.excludeCompanies && applied.excludeCompanies.length > 0
+      ? { key: "exclude_companies", label: `Escluse: ${applied.excludeCompanies.join(", ")}` }
+      : null,
+    applied.excludeKeywords && applied.excludeKeywords.length > 0
+      ? { key: "exclude_keywords", label: `Parole escluse: ${applied.excludeKeywords.join(", ")}` }
+      : null,
+  ].filter((item): item is { key: string; label: string } => item !== null);
+  // Le parole chiave non sono un filtro del profilo, ma se sono loro a
+  // scartare tutto va detto: è il caso di "Product Designer" su fonti remote.
+  const shownFilters =
+    counts.keywords && applied.query
+      ? [...activeProfileFilters, { key: "keywords", label: `Parole chiave: «${applied.query}»` }]
+      : activeProfileFilters;
 
   return (
     <>
@@ -594,14 +655,46 @@ export default function Ricerca() {
           ))}
         </div>
       ) : !error ? (
-        <div className="mt-6">
+        <div className="mt-6 space-y-4">
+          {impact ? (
+            <Note
+              tone={impact.dropped > 0 ? "info" : undefined}
+              title={
+                impact.dropped > 0
+                  ? `${impact.considered} annunci dalle fonti, ${impact.dropped} scartati dai filtri`
+                  : "Nessun annuncio dalle fonti"
+              }
+            >
+              <p className="text-[13px] leading-relaxed">
+                {impact.considered > 0
+                  ? `Le fonti hanno restituito ${impact.considered} ${impact.considered === 1 ? "annuncio" : "annunci"}, ma i filtri attuali li hanno esclusi tutti.`
+                  : `Per «${applied.query || "questa ricerca"}» le fonti attive non hanno restituito annunci. La località però viene passata alle fonti e può essere parte del problema.`}{" "}
+                {shownFilters.length > 0
+                  ? "Questi i filtri in gioco, con quanti annunci ha escluso ciascuno quando il dato c'è:"
+                  : "Non ci sono filtri da allargare: prova parole chiave più ampie o più fonti."}
+              </p>
+              {shownFilters.length > 0 ? (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {shownFilters.map((item) => (
+                    <li
+                      key={item.key}
+                      className="rounded-full border border-rule-strong px-2.5 py-1 text-[12px]"
+                    >
+                      {item.label}
+                      {counts[item.key] ? (
+                        <strong className="ml-1 font-medium tabular-nums">−{counts[item.key]}</strong>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </Note>
+          ) : null}
           <EmptyState
             title="Nessun annuncio con questi filtri"
-            description="Allarga la ricerca, cambia località o rimuovi una competenza o un’esclusione."
+            description="Allarga i filtri del profilo con un clic: località, seniority, stipendio, competenze e data vengono rimossi, le parole chiave restano."
             action={
-              <Button variant="secondary" onClick={resetFilters}>
-                Azzera i filtri
-              </Button>
+              <Button onClick={widenFilters}>Allarga i filtri e cerca</Button>
             }
           />
         </div>

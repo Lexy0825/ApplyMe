@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Mail } from "lucide-react";
+import { Download, ExternalLink, Mail } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button, buttonClass } from "../components/Button";
@@ -29,6 +29,9 @@ export default function Lettera() {
     `approved-cv:${jobId}`,
     () => api.getApprovedCvVersion(jobId),
   );
+  // Recupero best-effort: l'email di candidatura sta nella pagina originale,
+  // non nei dati della fonte.
+  const { data: contact } = useAsync(`contact:${jobId}`, () => api.getJobContact(jobId));
   const job = jobResult?.data ?? null;
   const approvedVersion = cvResult ?? null;
   const approved = Boolean(approvedVersion) || approvedCvJobId === jobId;
@@ -48,92 +51,98 @@ export default function Lettera() {
   const [sent, setSent] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
+  /** Esegue un'azione, normalizza l'errore e restituisce `undefined` se fallisce. */
+  async function run<T>(action: () => Promise<T>, failure: string): Promise<T | undefined> {
+    setActionError(null);
+    try {
+      return await action();
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : failure);
+      return undefined;
+    }
+  }
+
   async function downloadPdf() {
     if (!letter?.id) return;
     setDownloading(true);
-    setActionError(null);
-    try {
-      await api.downloadLetterPdf(letter.id, `lettera-${jobId || "applyme"}.pdf`);
-    } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Il PDF non è disponibile.");
-    } finally {
-      setDownloading(false);
-    }
+    await run(
+      () => api.downloadLetterPdf(letter.id as string, `lettera-${jobId || "applyme"}.pdf`),
+      "Il PDF non è disponibile.",
+    );
+    setDownloading(false);
   }
 
   useEffect(() => {
     if (letter) setText(letter.content);
   }, [letter]);
 
+  useEffect(() => {
+    const first = contact?.emails[0];
+    if (!first) return;
+    setRecipient((current) => (current.trim() ? current : first));
+  }, [contact]);
+
   async function generateLetter() {
     if (!approvedVersion) return;
     setGenerating(true);
-    setActionError(null);
-    try {
-      const created = await api.generateLetter(jobId, approvedVersion.id);
+    const created = await run(
+      () => api.generateLetter(jobId, approvedVersion.id),
+      "Non è stato possibile generare la lettera.",
+    );
+    if (created) {
       setLiveLetter(created);
       setText(created.content);
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : "Non è stato possibile generare la lettera.",
-      );
-    } finally {
-      setGenerating(false);
     }
+    setGenerating(false);
   }
 
   async function saveDraft() {
-    if (!letter?.id) return;
+    const id = letter?.id;
+    if (!id) return;
     setSaving(true);
-    setActionError(null);
-    try {
-      const updated = await api.saveLetter(letter.id, text);
+    const updated = await run(
+      () => api.saveLetter(id, text),
+      "Non è stato possibile salvare la bozza.",
+    );
+    if (updated) {
       setLiveLetter(updated);
       setSaved(true);
       setReady(false);
-    } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Non è stato possibile salvare la bozza.");
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   }
 
   async function approveLetter() {
-    if (!letter?.id) return;
+    const id = letter?.id;
+    if (!id) return;
     setApproving(true);
-    setActionError(null);
-    try {
-      const current = text !== letter.content ? await api.saveLetter(letter.id, text) : letter;
-      const approvedLetter = await api.approveLetter(current.id ?? letter.id);
+    const approvedLetter = await run(async () => {
+      const current = letter && text !== letter.content ? await api.saveLetter(id, text) : letter;
+      return api.approveLetter(current?.id ?? id);
+    }, "Non è stato possibile approvare la lettera.");
+    if (approvedLetter) {
       setLiveLetter(approvedLetter);
       setSaved(false);
       setReady(true);
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : "Non è stato possibile approvare la lettera.",
-      );
-    } finally {
-      setApproving(false);
     }
+    setApproving(false);
   }
 
   async function sendApplication() {
     if (!approvedVersion || !letter?.id || letter.status !== "approved") return;
     setSending(true);
-    setActionError(null);
-    try {
-      await api.sendApplication({
-        jobId,
-        cvVersionId: approvedVersion.id,
-        letterId: letter.id,
-        toEmail: recipient.trim(),
-      });
-      setSent(true);
-    } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Invio non riuscito.");
-    } finally {
-      setSending(false);
-    }
+    const result = await run(
+      () =>
+        api.sendApplication({
+          jobId,
+          cvVersionId: approvedVersion.id,
+          letterId: letter.id as string,
+          toEmail: recipient.trim(),
+        }),
+      "Invio non riuscito.",
+    );
+    if (result) setSent(true);
+    setSending(false);
   }
 
   const description = job
@@ -364,6 +373,39 @@ export default function Lettera() {
                 {sending ? "Invio…" : "Invia via email"}
               </Button>
             </div>
+            {contact && contact.emails.length > 0 ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-soft">
+                <span>{contact.notice}</span>
+                {contact.emails.map((email) => (
+                  <button
+                    key={email}
+                    type="button"
+                    onClick={() => {
+                      setRecipient(email);
+                      setSent(false);
+                    }}
+                    className="rounded-full border border-rule-strong px-2.5 py-1 font-medium text-ink transition hover:border-pop hover:text-pop"
+                  >
+                    {email}
+                  </button>
+                ))}
+              </div>
+            ) : contact?.applyUrl ? (
+              <p className="mt-3 text-[12px] text-ink-soft">
+                {contact.notice}{" "}
+                <a
+                  href={contact.applyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-medium underline underline-offset-4"
+                >
+                  Apri il form sul sito
+                  <ExternalLink size={12} aria-hidden />
+                </a>
+              </p>
+            ) : contact ? (
+              <p className="mt-3 text-[12px] text-ink-soft">{contact.notice}</p>
+            ) : null}
             <p className="mt-2 text-[12px] text-ink-soft">
               Allegati: CV adattato approvato e lettera di presentazione, entrambi in PDF.
             </p>

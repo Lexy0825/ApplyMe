@@ -21,6 +21,7 @@ from app.api.deps import (
     service_client,
     settings_dep,
     user_client,
+    user_rate_limit,
 )
 from app.api.serializers import cv_version_out, job_out
 from app.db.repositories.applications import ApplicationRepository
@@ -29,6 +30,7 @@ from app.db.repositories.jobs import JobRepository, SavedJobRepository
 from app.db.repositories.letters import LETTER_COLUMNS
 from app.db.repositories.matches import MatchRepository
 from app.db.repositories.profiles import ProfileFactRepository, ProfileRepository
+from app.integrations.contact import contact_for_url
 from app.models.cv import CvVersionOut
 from app.models.enums import RunKind, TailoringStatus
 from app.models.jobs import JobSearchFilters
@@ -235,6 +237,22 @@ def compat_job(
     match = MatchRepository(client, str(user.user_id)).for_jobs([job_id]).get(job_id)
     payload = job_out(row, saved=job_id in saved).model_dump(mode="json")
     return payload | {"match": _match_payload(match)}
+
+
+@router.get("/jobs/{job_id}/contact", summary="Recipient email or apply link for a job")
+def compat_job_contact(
+    job_id: str,
+    user: Annotated[Any, Depends(require_user)],
+    client: Annotated[Any, Depends(user_client)],
+    _rate: Annotated[None, Depends(user_rate_limit("search"))],
+) -> dict[str, Any]:
+    """Legge la pagina originale e ne estrae email o link di candidatura."""
+    row = JobRepository(client).get_job(job_id)
+    if not row:
+        from app.core import errors
+
+        raise errors.not_found("job", job_id)
+    return contact_for_url(row.get("url"))
 
 
 @router.get("/cv/versions", summary="CV versions in the frontend's view model")

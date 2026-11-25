@@ -202,6 +202,15 @@ export interface Application {
   events: ApplicationEvent[];
 }
 
+export interface JobContact {
+  emails: string[];
+  applyUrl: string | null;
+  method: "email" | "form" | "unknown";
+  source: "mailto" | "text" | "ats-link" | "none";
+  sourceUrl: string | null;
+  notice: string;
+}
+
 export interface LetterView {
   id?: string;
   jobId: string;

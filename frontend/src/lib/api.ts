@@ -4,6 +4,7 @@ import type {
   CvChange,
   CvVersion,
   Job,
+  JobContact,
   JobSource,
   LetterView,
   Profile,
@@ -569,6 +570,28 @@ export const api = {
       },
       120000,
     );
+  },
+
+  async getJobContact(jobId: string): Promise<JobContact> {
+    // Best-effort: se la pagina dell'annuncio non è leggibile l'utente scrive
+    // l'indirizzo a mano, quindi un errore qui non deve bloccare la lettera.
+    try {
+      return await request<JobContact>(
+        `/api/jobs/${encodeURIComponent(jobId)}/contact`,
+        {},
+        20000,
+      );
+    } catch (cause) {
+      rethrowAuth(cause);
+      return {
+        emails: [],
+        applyUrl: null,
+        method: "unknown",
+        source: "none",
+        sourceUrl: null,
+        notice: "Non è stato possibile leggere la pagina: inserisci l'email a mano.",
+      };
+    }
   },
 
   async getLetter(jobId: string): Promise<ApiResult<LetterView | null>> {

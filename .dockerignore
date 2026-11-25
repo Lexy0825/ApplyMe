@@ -1,0 +1,18 @@
+# Il contesto di build è la radice del repository: senza questo file Docker
+# spedirebbe al daemon anche .venv, node_modules e i segreti.
+.git
+.gitignore
+.runtime
+.env
+.env.*
+!.env.example
+!deploy/.env.deploy.example
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/dist
+**/*.log
+docs/screenshots

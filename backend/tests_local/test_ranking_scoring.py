@@ -68,3 +68,57 @@ def test_poor_match_still_explains_why_no_profile_signal_matched():
     assert payload["score"] == 31
     assert payload["reasons"][0] == "Nessuna competenza del profilo citata nell'annuncio"
     assert payload["reasons"][1] == "Nessuna parola del profilo nel titolo"
+
+
+def test_profile_location_is_used_when_no_preference_is_set():
+    job = {
+        "title": "Software Engineer",
+        "description": "Python",
+        "location": "Milano",
+        "remote": False,
+    }
+    base = dict(
+        job=job,
+        profile_skills={"python"},
+        target_roles=set(),
+        profile_terms={"software", "engineer"},
+        remote_only=False,
+        years_experience=7,
+    )
+
+    with_location, _breakdown, _ = score_job(preferred_locations={"milano"}, **base)
+    without_location, _breakdown2, _ = score_job(preferred_locations=set(), **base)
+
+    assert with_location > without_location
+
+
+def test_senior_profile_is_not_penalized_on_a_senior_title():
+    _score_value, breakdown, _ = score_job(
+        job={"title": "Senior Software Engineer", "description": "Python", "location": "Milano"},
+        profile_skills={"python"},
+        target_roles=set(),
+        profile_terms={"software", "engineer"},
+        preferred_locations={"milano"},
+        remote_only=False,
+        years_experience=0,
+        profile_seniority="senior",
+    )
+
+    seniority = next(item for item in breakdown["components"] if item["key"] == "seniority")
+    assert seniority["score"] == 1.0
+
+
+def test_junior_opening_is_penalized_for_a_senior_profile():
+    _score_value, breakdown, _ = score_job(
+        job={"title": "Junior Software Engineer", "description": "Python", "location": "Milano"},
+        profile_skills={"python"},
+        target_roles=set(),
+        profile_terms={"software", "engineer"},
+        preferred_locations={"milano"},
+        remote_only=False,
+        years_experience=7,
+        profile_seniority="senior",
+    )
+
+    seniority = next(item for item in breakdown["components"] if item["key"] == "seniority")
+    assert seniority["score"] == 0.4

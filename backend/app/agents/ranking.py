@@ -27,6 +27,10 @@ BREAKDOWN_VERSION = "v2"
 
 _TOKEN_RE = re.compile(r"[a-zàèéìòóù0-9+#.]{2,}")
 _SENIOR_RE = re.compile(r"\b(senior|sr|lead|principal|staff|head|manager|architect)\b", re.I)
+_JUNIOR_RE = re.compile(
+    r"\b(junior|jr|graduate|intern|internship|entry|stage|stagista|tirocinio|apprendist\w*)\b",
+    re.I,
+)
 
 _STOPWORDS = frozenset(
     {
@@ -74,6 +78,39 @@ def _expand_role_terms(terms: set[str]) -> set[str]:
     return expanded
 
 
+def _job_seniority(title: str) -> str:
+    """The level an opening asks for, read from its own title."""
+    if _JUNIOR_RE.search(title or ""):
+        return "junior"
+    if _SENIOR_RE.search(title or ""):
+        return "senior"
+    return "mid"
+
+
+def _profile_seniority(value: str | None) -> str | None:
+    text = str(value or "").strip().lower()
+    if not text:
+        return None
+    if "junior" in text or "entry" in text:
+        return "junior"
+    if "mid" in text or "intermediate" in text:
+        return "mid"
+    if "senior" in text or "lead" in text or "principal" in text:
+        return "senior"
+    return None
+
+
+def _location_terms(values: list[str]) -> set[str]:
+    """Split stored locations into comparable terms: "Milano, Italia" → milano."""
+    terms: set[str] = set()
+    for value in values:
+        for part in str(value or "").split(","):
+            cleaned = part.strip().lower()
+            if len(cleaned) >= 3:
+                terms.add(cleaned)
+    return terms
+
+
 def _contains_phrase(text: str, tokens: set[str], phrase: str) -> bool:
     """Match multi-word skills as phrases, single tokens as whole words."""
     cleaned = (phrase or "").strip().lower()
@@ -93,6 +130,7 @@ def score_job(
     preferred_locations: set[str],
     remote_only: bool,
     years_experience: float = 0.0,
+    profile_seniority: str | None = None,
     now: datetime | None = None,
 ) -> tuple[float, dict[str, Any], str]:
     now = now or datetime.now(UTC)
@@ -160,11 +198,27 @@ def score_job(
         except ValueError:
             recency_score = 0.4
 
+    # La seniority si confronta fra due valori veri: la fascia del profilo e
+    # quella che l'annuncio chiede nel titolo. Gli anni restano il ripiego
+    # quando il profilo non dichiara una fascia.
+    level = _profile_seniority(profile_seniority)
+    job_level = _job_seniority(title_text)
+    effective_years = years_experience
+    if effective_years < 2 and level == "senior":
+        effective_years = 7.0
+    elif effective_years < 3 and level == "mid":
+        effective_years = 4.0
+
     seniority_score = 1.0
-    if years_experience < 2 and _SENIOR_RE.search(title_text):
+    seniority_detail = "seniority compatibile con il profilo"
+    if job_level == "senior" and effective_years < 2:
         # Un profilo junior non deve finire in cima solo perché l'annuncio è
         # recente: la seniority dichiarata è un requisito, non un dettaglio.
         seniority_score = 0.0
+        seniority_detail = "annuncio senior per un profilo con poca esperienza"
+    elif job_level == "junior" and (level == "senior" or effective_years >= 5):
+        seniority_score = 0.4
+        seniority_detail = "annuncio junior per un profilo già senior"
 
     components = [
         {
@@ -217,11 +271,7 @@ def score_job(
             "key": "seniority",
             "weight": WEIGHTS["seniority"],
             "score": round(seniority_score, 4),
-            "detail": (
-                "seniority compatibile con il profilo"
-                if seniority_score == 1.0
-                else "annuncio senior per un profilo con poca esperienza"
-            ),
+            "detail": seniority_detail,
         },
     ]
     total = sum(component["weight"] * component["score"] for component in components) * 100
@@ -271,7 +321,13 @@ class RankingAgent:
         profile_terms = _expand_role_terms(
             _tokens(" ".join([role_text, *experience_labels])) - _STOPWORDS
         )
-        preferred_locations = [str(item).lower() for item in preferences.get("locations", [])]
+        # La sede del profilo è una preferenza reale: senza località scelte a
+        # mano si usa quella del CV, altrimenti la location varrebbe 0.5 per
+        # tutti e il campo non verrebbe mai misurato.
+        raw_locations = [str(item) for item in preferences.get("locations") or [] if item]
+        if not raw_locations and profile.get("location"):
+            raw_locations = [str(profile["location"])]
+        preferred_locations = _location_terms(raw_locations)
 
         job_ids = [str(job_id) for job_id in (payload.get("job_ids") or []) if job_id]
         if job_ids:
@@ -293,6 +349,7 @@ class RankingAgent:
                 preferred_locations=preferred_locations,
                 remote_only=bool(preferences.get("remote_only")),
                 years_experience=float(profile.get("years_experience") or 0),
+                profile_seniority=profile.get("seniority"),
             )
             rows.append(
                 {

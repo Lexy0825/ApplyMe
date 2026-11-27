@@ -1,0 +1,6 @@
+# Evidence files are binary: never apply end-of-line conversion on checkout.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary

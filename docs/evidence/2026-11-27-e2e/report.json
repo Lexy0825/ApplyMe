@@ -1,0 +1,148 @@
+{
+  "startedAt": "2026-11-27T19:44:40.855Z",
+  "steps": {
+    "1_account": {
+      "screenshot": "01-accesso.png",
+      "user": "marco.bellini@applyme.it"
+    },
+    "2_upload_cv": {
+      "screenshot": "02-upload-cv.png",
+      "file": "cv-browser-e2e.pdf",
+      "bytes": 94948,
+      "parsed": true
+    },
+    "3_profilazione": {
+      "screenshot": "03-profilazione.png",
+      "headline": "Senior Backend Engineer",
+      "counts": [
+        "2 esperienze",
+        "1 formazione"
+      ]
+    },
+    "4_filtri": {
+      "screenshot": "04-filtri.png",
+      "query": "backend",
+      "resultSummary": "25 annunci trovati per questa ricerca",
+      "bestCardScore": 82
+    },
+    "5_annuncio": {
+      "screenshot": "05-annuncio-affinita.png",
+      "score": 82,
+      "title": "Senior Data Engineer",
+      "fascicolo": "Fascicolo\n\nAffinità calcolata sui dati del profilo.\n\n82%\n\n4 competenze del profilo citate nell'annuncio: airflow, backend, docker, python\n3 parole del profilo nel titolo: data, engineer, senior\nEurope, Israel"
+    },
+    "6_tailoring": {
+      "screenshot": "06-tailoring.png",
+      "proposal": "0 modifiche accettate su 10. Le proposte non applicate lasciano il CV com'è."
+    },
+    "7_approvazione": {
+      "screenshot": "07-approvazione-cv.png",
+      "approved": true
+    },
+    "8_pdf_cv": {
+      "screenshot": "08-pdf-cv.png",
+      "file": ".runtime\\e2e\\browser\\cv-ui.pdf",
+      "bytes": 12132,
+      "isPdf": true
+    },
+    "9_lettera": {
+      "screenshot": "09-lettera.png",
+      "chars": 1313,
+      "approved": true
+    },
+    "10_destinatario": {
+      "to": "recruiting@example.com"
+    },
+    "11_invio": {
+      "sent": true,
+      "confirmation": "La mail è stata inviata. La candidatura è tracciata in Applicazioni."
+    },
+    "12_applicazioni": {
+      "tracked": true
+    }
+  },
+  "consoleErrors": [],
+  "finishedAt": "2026-11-27T19:48:10.550Z",
+  "screenshots": [
+    {
+      "file": "01-accesso.png",
+      "step": "1_account"
+    },
+    {
+      "file": "02-upload-cv.png",
+      "step": "2_upload_cv"
+    },
+    {
+      "file": "03-profilazione.png",
+      "step": "3_profilazione"
+    },
+    {
+      "file": "04-filtri.png",
+      "step": "4_filtri"
+    },
+    {
+      "file": "05-annuncio-affinita.png",
+      "step": "5_annuncio"
+    },
+    {
+      "file": "06-tailoring.png",
+      "step": "6_tailoring"
+    },
+    {
+      "file": "07-approvazione-cv.png",
+      "step": "7_approvazione"
+    },
+    {
+      "file": "08-pdf-cv.png",
+      "step": "8_pdf_cv"
+    },
+    {
+      "file": "09-lettera.png",
+      "step": "9_lettera"
+    },
+    {
+      "file": "10-destinatario.png",
+      "step": "10_destinatario"
+    },
+    {
+      "file": "11-invio.png",
+      "step": "11_invio"
+    },
+    {
+      "file": "12-applicazioni.png",
+      "step": "12_applicazioni"
+    }
+  ],
+  "artifacts": {
+    "cvPdf": {
+      "path": "docs/evidence/2026-11-27-e2e/08-cv-Marco-Bellini.pdf",
+      "bytes": 12132,
+      "isPdf": true,
+      "pages": 2,
+      "firstPageXObjects": 1
+    },
+    "email": {
+      "source": "20261127-204808-5.eml",
+      "from": "ApplyMe <candidature@applyme.it>",
+      "to": "recruiting@example.com",
+      "subject": "Candidatura: Senior Data Engineer — Nebius",
+      "attachments": [
+        {
+          "filename": "CV_Marco Bellini.pdf",
+          "path": "docs/evidence/2026-11-27-e2e/11-allegati/CV_Marco Bellini.pdf",
+          "bytes": 12132,
+          "isPdf": true,
+          "pages": 2
+        },
+        {
+          "filename": "Lettera_Marco Bellini.pdf",
+          "path": "docs/evidence/2026-11-27-e2e/11-allegati/Lettera_Marco Bellini.pdf",
+          "bytes": 2983,
+          "isPdf": true,
+          "pages": 1
+        }
+      ],
+      "bodyPreview": "Dear Hiring Team at Nebius,\r\n\r\nI am Marco Bellini, a Senior Backend Engineer based in Milan with seven years of experience designing, building, and operating high‑throughput data services. At Northwind Data I led a team of four engineers to deliver a platform handling 2 M request"
+    }
+  }
+}

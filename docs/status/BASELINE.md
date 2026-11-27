@@ -51,11 +51,11 @@ comprensibile senza leggere la storia dei commit.
 
 | Fase | Contenuto | Commit |
 | --- | --- | --- |
-| 0 | Push del lavoro locale, tag di baseline, repo fork del PDF Agent | — |
-| 1 | `PDF_Agent/` estratto nel repo privato `applyme-pdf-agent` e collegato come submodule | — |
-| 2 | PDF con template reale, colore di accento e foto | — |
-| 3 | Richiesta di revisione finale con notifica | — |
-| 4 | Test end-to-end con utente demo e correzioni | — |
-| 5 | Registro dei rischi (`docs/derisk.md`) | — |
-| 6 | Documentazione allineata e stato del lavoro | — |
-| 7 | Workflow GitHub Pages e anteprima per il team | — |
+| 0 | Push del lavoro locale, tag di baseline, repo fork del PDF Agent | `f1aee9c` (baseline documentata); tag `baseline-2026-11-27` |
+| 1 | `PDF_Agent/` estratto nel repo privato `applyme-pdf-agent` e collegato come submodule | `6fa4cea`; fork taggato `v0.1.0`, poi `v0.2.0`/`v0.2.1` |
+| 2 | PDF con template reale, colore di accento e foto | `bcbf018`, `d6ca9e5` |
+| 3 | Richiesta di revisione finale con notifica | `e451982` |
+| 4 | Test end-to-end con utente demo e correzioni | `9d87ad9`, `afdc31e`, `bd3f3c4`, `705025f`, `046e4fd`, `6dfe912` |
+| 5 | Registro dei rischi (`docs/derisk.md`) | `51cbd16` |
+| 6 | Documentazione allineata e stato del lavoro | `bd3f3c4`, `76d56e8` |
+| 7 | Workflow GitHub Pages e anteprima per il team | — (bloccato: piano GitHub senza Pages per repo privati; workflow non versionato per scope token) |

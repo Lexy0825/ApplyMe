@@ -62,6 +62,7 @@ function RouteFallback() {
 export default function App() {
   return (
     <>
+      <DemoBanner />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route index element={<Landing />} />
@@ -117,7 +118,6 @@ export default function App() {
           </Route>
         </Routes>
       </Suspense>
-      <DemoBanner />
       <CookieBanner />
       <TourHost />
     </>

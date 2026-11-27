@@ -1,0 +1,61 @@
+# Baseline di rollback — 27 novembre 2026
+
+Punto di ripristino creato prima della missione di consolidamento (PDF
+brandizzato, revisione finale, test end-to-end, derisk, deploy Pages).
+
+| Cosa | Valore |
+| --- | --- |
+| Commit | `580f31da47d977ca0d14650d2903f261915ece4d` |
+| Tag | `baseline-2026-11-27` |
+| Branch | `main` |
+| Remoto | `https://github.com/Lexy0825/ApplyMe` (privata) |
+| Data | 2026-11-27 |
+
+Il tag è annotato e pushato: `git ls-remote --tags origin` deve mostrare
+`refs/tags/baseline-2026-11-27` e la sua forma dereferenziata `^{}` con lo
+stesso commit.
+
+## Come tornare indietro
+
+Se il risultato della missione non convince, si torna esattamente a questo
+stato. Scegliere **una** delle due modalità.
+
+### 1. Ripristino distruttivo (storia lineare pulita)
+
+```bash
+git fetch origin --tags
+git checkout main
+git reset --hard baseline-2026-11-27
+git push --force-with-lease origin main
+```
+
+`--force-with-lease` rifiuta il push se qualcun altro ha scritto su `main` nel
+frattempo: in quel caso fermarsi e riconciliare a mano.
+
+### 2. Ripristino non distruttivo (consigliato se la storia serve)
+
+```bash
+git fetch origin --tags
+git revert --no-commit baseline-2026-11-27..main
+git commit -m "revert: ripristino al baseline 2026-11-27"
+git push origin main
+```
+
+In alternativa, da GitHub: **Releases → tag `baseline-2026-11-27` → Create
+release**, che rende il punto di ripristino visibile anche al team.
+
+## Cosa è cambiato dopo questo commit
+
+Aggiornare questa sezione a ogni fase della missione, così il rollback resta
+comprensibile senza leggere la storia dei commit.
+
+| Fase | Contenuto | Commit |
+| --- | --- | --- |
+| 0 | Push del lavoro locale, tag di baseline, repo fork del PDF Agent | — |
+| 1 | `PDF_Agent/` estratto nel repo privato `applyme-pdf-agent` e collegato come submodule | — |
+| 2 | PDF con template reale, colore di accento e foto | — |
+| 3 | Richiesta di revisione finale con notifica | — |
+| 4 | Test end-to-end con utente demo e correzioni | — |
+| 5 | Registro dei rischi (`docs/derisk.md`) | — |
+| 6 | Documentazione allineata e stato del lavoro | — |
+| 7 | Workflow GitHub Pages e anteprima per il team | — |

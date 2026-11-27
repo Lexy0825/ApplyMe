@@ -373,6 +373,9 @@ export const applications: Application[] = [
     status: "draft",
     updatedAt: "2026-11-13T16:25:00+01:00",
     nextAction: "Rivedi 3 modifiche al CV prima di generare la lettera",
+    reviewStatus: "not_requested",
+    reviewRequestedAt: null,
+    reviewerEmail: null,
     events: [
       { at: "2026-11-13T16:25:00+01:00", label: "Proposta di adattamento generata dall'agente CV", actor: "agent" },
       { at: "2026-11-12T19:10:00+01:00", label: "Annuncio salvato dalla ricerca", actor: "user" },
@@ -387,6 +390,9 @@ export const applications: Application[] = [
     status: "ready",
     updatedAt: "2026-11-11T09:05:00+01:00",
     nextAction: "Rivedi la lettera e invia la candidatura dal sito della fonte",
+    reviewStatus: "not_requested",
+    reviewRequestedAt: null,
+    reviewerEmail: null,
     events: [
       { at: "2026-11-11T09:05:00+01:00", label: "CV adattato approvato", actor: "user" },
       { at: "2026-11-10T18:40:00+01:00", label: "Bozza di lettera generata", actor: "agent" },
@@ -401,6 +407,9 @@ export const applications: Application[] = [
     status: "submitted_manually",
     updatedAt: "2026-11-06T13:32:00+01:00",
     nextAction: "Nessuna azione: candidatura inviata manualmente il 6 novembre",
+    reviewStatus: "requested",
+    reviewRequestedAt: "2026-11-06T10:00:00+01:00",
+    reviewerEmail: "revisore@applyme.it",
     events: [
       { at: "2026-11-06T13:32:00+01:00", label: "Candidatura segnata come inviata", actor: "user" },
       { at: "2026-11-06T09:15:00+01:00", label: "Lettera approvata", actor: "user" },
@@ -415,6 +424,9 @@ export const applications: Application[] = [
     status: "draft",
     updatedAt: "2026-11-09T10:20:00+01:00",
     nextAction: "Decidi se adattare il CV per questo annuncio",
+    reviewStatus: "not_requested",
+    reviewRequestedAt: null,
+    reviewerEmail: null,
     events: [
       { at: "2026-11-09T10:20:00+01:00", label: "Candidatura creata come bozza", actor: "user" },
       { at: "2026-10-28T16:25:00+01:00", label: "Annuncio trovato dalla fonte Indeed", actor: "agent" },

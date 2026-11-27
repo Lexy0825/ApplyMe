@@ -204,6 +204,8 @@ export interface ApplicationEvent {
   actor: "user" | "agent" | "system";
 }
 
+export type ReviewStatus = "not_requested" | "requested" | "reviewed";
+
 export interface Application {
   id: string;
   jobId: string;
@@ -212,6 +214,9 @@ export interface Application {
   status: ApplicationStatus;
   updatedAt: string;
   nextAction: string;
+  reviewStatus: ReviewStatus;
+  reviewRequestedAt: string | null;
+  reviewerEmail: string | null;
   events: ApplicationEvent[];
 }
 

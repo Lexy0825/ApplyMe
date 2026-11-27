@@ -224,6 +224,9 @@ def application_out(
         cover_letter_id=row.get("cover_letter_id"),
         notes=row.get("notes"),
         applied_at=row.get("applied_at"),
+        review_status=row.get("review_status") or "not_requested",
+        review_requested_at=row.get("review_requested_at"),
+        reviewer_email=row.get("reviewer_email"),
         created_at=row.get("created_at"),
         updated_at=row.get("updated_at"),
         events=[

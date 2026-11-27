@@ -631,4 +631,20 @@ export const api = {
   async listApplications(): Promise<Application[]> {
     return request<Application[]>("/api/applications");
   },
+
+  /** Chiede la revisione finale. L'email parte solo se SMTP è configurato. */
+  async requestReview(
+    applicationId: string,
+    reviewerEmail?: string,
+  ): Promise<{ emailSent: boolean; emailCode: string }> {
+    const row = await request<{ email_sent: boolean; email_code: string }>(
+      `/v1/applications/${encodeURIComponent(applicationId)}/request-review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reviewer_email: reviewerEmail ?? null }),
+      },
+      30000,
+    );
+    return { emailSent: row.email_sent, emailCode: row.email_code };
+  },
 };

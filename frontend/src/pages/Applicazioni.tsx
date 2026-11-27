@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ApplicationStatusBadge } from "../components/Badge";
 import { buttonClass } from "../components/Button";
@@ -7,7 +8,9 @@ import { PageHeader } from "../components/PageHeader";
 import { SkeletonRows } from "../components/Skeleton";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/format";
+import { readSession } from "../lib/session";
 import useAsync from "../lib/useAsync";
+import type { Application } from "../types";
 
 const actorLabels = {
   user: "Tu",
@@ -17,6 +20,40 @@ const actorLabels = {
 
 export default function Applicazioni() {
   const { data, loading, error } = useAsync("applications", () => api.listApplications());
+  const [reviewState, setReviewState] = useState<
+    Record<string, { status: "requested"; at: string }>
+  >({});
+  const [reviewPending, setReviewPending] = useState<string | null>(null);
+  const [reviewMessage, setReviewMessage] = useState<string | null>(null);
+
+  const isReviewRequested = (application: Application) =>
+    application.reviewStatus === "requested" ||
+    reviewState[application.id]?.status === "requested";
+
+  async function askForReview(application: Application) {
+    setReviewPending(application.id);
+    setReviewMessage(null);
+    try {
+      const result = await api.requestReview(application.id, readSession()?.user.email);
+      setReviewState((current) => ({
+        ...current,
+        [application.id]: { status: "requested", at: new Date().toISOString() },
+      }));
+      if (result.emailCode === "email_not_configured") {
+        setReviewMessage(
+          "Revisione registrata nell'app. L'invio email non è configurato: il revisore vedrà la richiesta nella cronologia.",
+        );
+      } else if (result.emailCode === "already_requested") {
+        setReviewMessage("La revisione era già stata richiesta: nessun nuovo invio.");
+      }
+    } catch (cause) {
+      setReviewMessage(
+        cause instanceof Error ? cause.message : "Non è stato possibile chiedere la revisione.",
+      );
+    } finally {
+      setReviewPending(null);
+    }
+  }
 
   const total = data?.length ?? 0;
   const sent = data?.filter((application) => application.status === "submitted_manually").length ?? 0;
@@ -60,6 +97,14 @@ export default function Applicazioni() {
                 {sent === 1 ? "inviata" : "inviate"}
               </span>
             </p>
+          </div>
+        ) : null}
+
+        {reviewMessage ? (
+          <div className="mb-4">
+            <Note tone="info" title="Richiesta di revisione">
+              {reviewMessage}
+            </Note>
           </div>
         ) : null}
 
@@ -121,6 +166,30 @@ export default function Applicazioni() {
                     Apri la lettera
                   </Link>
                 </div>
+
+                {isReviewRequested(application) ? (
+                  <div className="mt-4">
+                    <Note tone="info" title="Revisione finale richiesta">
+                      In attesa del riscontro di un revisore. Aggiorna lo stato quando arriva.
+                    </Note>
+                  </div>
+                ) : (
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      className={buttonClass({ variant: "secondary" })}
+                      onClick={() => void askForReview(application)}
+                      disabled={reviewPending === application.id}
+                    >
+                      {reviewPending === application.id
+                        ? "Invio la richiesta…"
+                        : "Richiedi revisione finale"}
+                    </button>
+                    <span className="text-[12px] text-ink-soft">
+                      Un revisore controlla CV e lettera prima dell'invio.
+                    </span>
+                  </div>
+                )}
               </article>
             ))}
           </div>

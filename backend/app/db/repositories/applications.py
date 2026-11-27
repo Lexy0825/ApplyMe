@@ -8,7 +8,8 @@ from app.core.time import to_iso, utcnow
 from app.db.repositories.base import Repository
 
 APPLICATION_COLUMNS = (
-    "id,job_id,status,cv_version_id,cover_letter_id,notes,applied_at,created_at,updated_at"
+    "id,job_id,status,cv_version_id,cover_letter_id,notes,applied_at,"
+    "review_status,review_requested_at,reviewer_email,created_at,updated_at"
 )
 EVENT_COLUMNS = "id,event_type,from_status,to_status,note,occurred_at"
 
@@ -41,6 +42,26 @@ class ApplicationRepository(Repository):
             .order("occurred_at", desc=False)
             .limit(200)
         )
+
+    def request_review(
+        self, application_id: str, *, reviewer_email: str, requested_at: str
+    ) -> dict[str, Any] | None:
+        """Mark the application as waiting for a final review."""
+        rows = self._execute(
+            self._scope(
+                self._table()
+                .update(
+                    {
+                        "review_status": "requested",
+                        "review_requested_at": requested_at,
+                        "reviewer_email": reviewer_email,
+                        "updated_at": requested_at,
+                    }
+                )
+                .eq("id", application_id)
+            )
+        )
+        return rows[0] if rows else None
 
     def record_event(
         self,

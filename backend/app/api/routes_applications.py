@@ -16,7 +16,13 @@ from app.db.repositories.cv import CvVersionRepository
 from app.db.repositories.jobs import JobRepository
 from app.db.repositories.letters import CoverLetterRepository
 from app.integrations.email import Attachment, normalize_address, send_email
-from app.models.applications import ApplicationCreate, ApplicationOut, ApplicationUpdate
+from app.models.applications import (
+    ApplicationCreate,
+    ApplicationOut,
+    ApplicationReviewOut,
+    ApplicationReviewRequest,
+    ApplicationUpdate,
+)
 
 router = APIRouter(prefix="/applications", tags=["applications"])
 
@@ -132,6 +138,90 @@ def send_application(
         note=f"Email inviata a {recipient} con CV e lettera approvati",
     )
     return application_out(row, repo.events(row["id"]))
+
+
+@router.post(
+    "/{application_id}/request-review",
+    response_model=ApplicationReviewOut,
+    summary="Ask for a final review of an application before sending it",
+)
+def request_review(
+    application_id: str,
+    payload: ApplicationReviewRequest,
+    user: Annotated[Any, Depends(require_user)],
+    client: Annotated[Any, Depends(user_client)],
+    settings: Annotated[Any, Depends(settings_dep)],
+    _rate: Annotated[None, Depends(user_rate_limit("send"))],
+) -> ApplicationReviewOut:
+    """Notifica (email se SMTP c'e', sempre in-app) la richiesta di revisione.
+
+    Ripetere la richiesta non duplica l'evento e non rimanda la mail: la
+    seconda chiamata risponde ``already_requested`` con lo stato corrente.
+    """
+    repo = ApplicationRepository(client, str(user.user_id))
+    row = repo.get(application_id, columns=APPLICATION_COLUMNS)
+    if not row:
+        raise errors.not_found("application", application_id)
+
+    events = repo.events(application_id)
+    if (row.get("review_status") or "not_requested") == "requested":
+        return ApplicationReviewOut(
+            application=application_out(row, events),
+            email_sent=False,
+            email_code="already_requested",
+        )
+
+    reviewer = (
+        payload.reviewer_email or row.get("reviewer_email") or settings.mail_from or ""
+    ).strip()
+    if not reviewer:
+        raise errors.bad_request(
+            "Indica l'indirizzo a cui inviare la richiesta di revisione."
+        )
+    reviewer = normalize_address(reviewer)
+
+    now = to_iso(utcnow())
+    updated = (
+        repo.request_review(application_id, reviewer_email=reviewer, requested_at=now) or row
+    )
+    job = JobRepository(client).get_job(str(row["job_id"])) or {}
+    title = str(job.get("title") or "la posizione")
+    company = str(job.get("company") or "")
+    subject = f"Revisione finale: candidatura per {title}"
+    if company:
+        subject += f" - {company}"
+    body = (
+        "Ciao,\n\n"
+        f"ti chiedo una revisione finale della candidatura per {title}"
+        + (f" presso {company}" if company else "")
+        + ".\n\nIl CV adattato e la lettera sono pronti: controlla tono, riferimenti "
+        "all'azienda e dati di contatto prima dell'invio.\n"
+    )
+    if payload.note:
+        body += f"\nNota: {payload.note}\n"
+
+    email_sent = False
+    email_code = "email_not_configured"
+    try:
+        send_email(settings=settings, to_email=reviewer, subject=subject, body=body)
+        email_sent = True
+        email_code = "sent"
+    except errors.ApiError as exc:
+        if exc.code != "email_not_configured":
+            raise
+
+    repo.record_event(
+        application_id,
+        event_type="review_requested",
+        to_status=str(updated.get("status") or row.get("status") or "draft"),
+        note=f"Revisione finale richiesta a {reviewer}",
+    )
+    refreshed = repo.get(application_id, columns=APPLICATION_COLUMNS) or updated
+    return ApplicationReviewOut(
+        application=application_out(refreshed, repo.events(application_id)),
+        email_sent=email_sent,
+        email_code=email_code,
+    )
 
 
 @router.post(

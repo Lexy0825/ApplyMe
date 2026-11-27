@@ -501,7 +501,14 @@ def compat_applications(
                 "role": job.get("title") or "Ruolo non indicato",
                 "status": row.get("status"),
                 "updatedAt": row.get("updated_at"),
-                "nextAction": "Aggiorna lo stato quando ricevi una risposta.",
+                "reviewStatus": row.get("review_status") or "not_requested",
+                "reviewRequestedAt": row.get("review_requested_at"),
+                "reviewerEmail": row.get("reviewer_email"),
+                "nextAction": (
+                    "Revisione finale richiesta: attendi il riscontro prima di inviare."
+                    if (row.get("review_status") or "") == "requested"
+                    else "Aggiorna lo stato quando ricevi una risposta."
+                ),
                 "events": [
                     {
                         "at": event.get("occurred_at"),

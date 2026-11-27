@@ -57,9 +57,11 @@ le prove versionate sono questa cartella e i suoi artefatti.
 
 ## Verifica
 
+Da root del repository:
+
 ```bash
-cd backend && .venv/Scripts/python.exe -m pytest tests_local -q   # 222 passed
-cd backend && .venv/Scripts/python.exe -m ruff check .            # All checks passed
-cd PDF_Agent && .venv/Scripts/python.exe -m pytest -q            # 47 passed
-cd frontend && npm run typecheck                                  # tsc --noEmit
+(cd backend && .venv/Scripts/python.exe -m pytest tests_local -q)   # 222 passed
+(cd backend && .venv/Scripts/python.exe -m ruff check .)            # All checks passed
+(cd PDF_Agent && .venv/Scripts/python.exe -m pytest -q)            # 47 passed
+(cd frontend && npm run typecheck)                                  # tsc --noEmit
 ```

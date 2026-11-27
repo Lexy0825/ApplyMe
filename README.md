@@ -57,6 +57,22 @@ Copiare `.env.example` in `.env` e inserire chiavi personali solo localmente. Il
 GROQ_API_KEY=API_DI_GROQ
 ```
 
+## Clonare il repository
+
+`PDF_Agent/` è un **submodule** del repository privato
+[`Lexy0825/applyme-pdf-agent`](https://github.com/Lexy0825/applyme-pdf-agent)
+(v0.1.0), cosi lo stesso servizio si puo usare in altri progetti senza
+duplicarlo. Dopo il clone va inizializzato:
+
+```bash
+git clone https://github.com/Lexy0825/ApplyMe.git
+git -C ApplyMe submodule update --init --recursive
+```
+
+Aggiornarlo a una versione nuova: `git -C PDF_Agent fetch --tags && git -C
+PDF_Agent checkout v0.1.1`, poi commit del gitlink. Il backend parla con il
+servizio via HTTP, quindi nessun import cambia.
+
 ## Avvio
 ### Frontend
 

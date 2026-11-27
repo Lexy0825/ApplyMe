@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.base import AgentContext, AgentError, AgentResult, load_prompt
+from app.agents.cv_payload import bounded_cv
 from app.models.provenance import Provenance
 
 
@@ -58,11 +59,11 @@ class CvTailoringAgent:
             "title": job.get("title"),
             "company": job.get("company"),
             "location": job.get("location"),
-            "description": (job.get("description") or "")[:6000],
+            "description": (job.get("description") or "")[:4000],
         }
         user_prompt = json.dumps(
             {
-                "cv": version.get("content") or {},
+                "cv": bounded_cv(version.get("content") or {}),
                 "job": job_brief,
                 "instructions": payload.get("instructions"),
             },

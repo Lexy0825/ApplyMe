@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.base import AgentContext, AgentError, AgentResult, load_prompt
+from app.agents.cv_payload import bounded_cv
 from app.models.provenance import Provenance
 from app.orchestration.machine import guard_letter
 
@@ -46,7 +47,7 @@ class CoverLetterAgent:
 
         user_prompt = json.dumps(
             {
-                "cv": version.get("content") or {},
+                "cv": bounded_cv(version.get("content") or {}),
                 "job": {
                     "title": job.get("title"),
                     "company": job.get("company"),

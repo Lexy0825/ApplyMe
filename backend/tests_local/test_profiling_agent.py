@@ -162,3 +162,23 @@ def test_catalog_failure_falls_back_to_the_first_extraction() -> None:
     )
     assert result.output["catalogued"] is False
     assert any("Catalogo competenze non disponibile" in warning for warning in result.warnings)
+
+
+def test_structured_skills_are_always_kept() -> None:
+    document = {
+        **CV_DOCUMENT,
+        "skills": [
+            {"label": "Backend", "keywords": ["Python", "FastAPI", "PostgreSQL"]},
+            {"label": "Cloud", "keywords": ["AWS", "Docker"]},
+        ],
+    }
+
+    _, _, facts = merge_catalog(
+        _Extraction(),
+        None,
+        Provenance(source="test", method="profile_catalog"),
+        document,
+    )
+
+    labels = [fact["label"] for fact in facts if fact["kind"] == "skill"]
+    assert labels == ["Python", "FastAPI", "PostgreSQL", "AWS", "Docker"]

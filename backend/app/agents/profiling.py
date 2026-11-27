@@ -153,6 +153,41 @@ def _document_facts(
     return facts
 
 
+def _document_skills(
+    document: dict[str, Any] | None,
+    provenance: Provenance,
+    known: set[str],
+) -> list[dict[str, Any]]:
+    """Skill keywords taken straight from the parsed CV.
+
+    They are facts of the document, not model guesses: keeping them makes the
+    profile and the affinity score stable across runs, even when the model
+    omits half of the list.
+    """
+    doc = document if isinstance(document, dict) else {}
+    found: list[dict[str, Any]] = []
+    for group in doc.get("skills") or []:
+        if not isinstance(group, dict):
+            continue
+        category = str(group.get("label") or "").strip()
+        for keyword in group.get("keywords") or []:
+            name = str(keyword).strip()
+            key = name.casefold()
+            if not name or key in known:
+                continue
+            known.add(key)
+            found.append(
+                _fact(
+                    "skill",
+                    name,
+                    category or None,
+                    1.0,
+                    provenance.model_copy(update={"category": "technical"}),
+                )
+            )
+    return found
+
+
 def merge_catalog(
     extraction: _Extraction,
     catalog: _Catalog | None,
@@ -184,6 +219,11 @@ def merge_catalog(
                 provenance.model_copy(update={"category": category}),
             )
         )
+
+    # Le competenze strutturate del CV entrano sempre: il modello puo'
+    # dimenticarne alcune, e il punteggio non deve cambiare da una run all'altra.
+    known = {fact["label"].casefold() for fact in facts}
+    facts.extend(_document_skills(document, provenance, known))
 
     if catalog and catalog.experiences:
         for item in catalog.experiences:

@@ -23,7 +23,9 @@ OUT.mkdir(exist_ok=True)
 
 
 def portrait(path: Path) -> str:
-    """Draw a simple placeholder portrait and return it as a data URL."""
+    """Use ``.runtime/portrait_ai.jpg`` when present, else draw a placeholder."""
+    if path.exists():
+        return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode()
     image = Image.new("RGB", (480, 480), (232, 236, 233))
     draw = ImageDraw.Draw(image)
     draw.ellipse((150, 90, 330, 270), fill=(196, 170, 148))
@@ -97,7 +99,7 @@ def content(photo: str) -> dict:
 
 def main() -> int:
     template = sys.argv[1] if len(sys.argv) > 1 else "modern"
-    photo = portrait(OUT / "portrait.jpg")
+    photo = portrait(OUT / "portrait_ai.jpg")
     pdf_bytes = render_pdf(content(photo), template)
     pdf_path = OUT / f"cv-{template}.pdf"
     pdf_path.write_bytes(pdf_bytes)

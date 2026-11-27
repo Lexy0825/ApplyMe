@@ -28,6 +28,22 @@ const Cookie = lazy(() => import("./pages/Cookie"));
 const Termini = lazy(() => import("./pages/Termini"));
 const AiAct = lazy(() => import("./pages/AiAct"));
 
+// La build pubblicata su Pages non ha un backend: senza VITE_API_BASE_URL le
+// pagine usano i dati demo, e questo banner lo dice invece di fingere.
+const DEMO_PREVIEW = import.meta.env.PROD && !import.meta.env.VITE_API_BASE_URL;
+
+function DemoBanner() {
+  if (!DEMO_PREVIEW) return null;
+  return (
+    <div
+      className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900"
+      role="status"
+    >
+      Anteprima demo — dati di esempio, nessun backend collegato a questa build.
+    </div>
+  );
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const location = useLocation();
@@ -101,6 +117,7 @@ export default function App() {
           </Route>
         </Routes>
       </Suspense>
+      <DemoBanner />
       <CookieBanner />
       <TourHost />
     </>

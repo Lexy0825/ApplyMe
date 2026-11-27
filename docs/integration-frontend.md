@@ -136,11 +136,11 @@ incidono.
 
 ## Gap dichiarati
 
-- `POST /api/cv/...`: la UI oggi non carica file; servono `/cv/upload-url` +
-  `/cv/documents` + `/cv/documents/{id}/parse`.
-- I `content` dei CV sono prodotti dal PDF Agent: la forma esatta dipende dal suo
-  contratto, quindi `frontend/src/types` (`CvContent`) va allineato quando il
-  servizio sarà attivo.
+- Il caricamento CV è collegato: `/cv/upload-url` → PUT firmato → `/cv/documents`
+  → `/cv/documents/{id}/parse`, verificato end-to-end il 2026-11-27.
+- I `content` dei CV sono prodotti dal PDF Agent e mappati in
+  `frontend/src/types` (`CvContent`), allineati al contratto del servizio.
+- L'anteprima PDF resta un download: non c'è un viewer inline.
 - L'invio email reale non è configurato: in locale si usa un SMTP mock e la
   conferma Supabase può richiedere `generate_link` dall'admin API.
 - Il CAPTCHA locale non sostituisce un CAPTCHA gestito per un sito pubblico.

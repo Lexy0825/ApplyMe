@@ -55,7 +55,7 @@ comprensibile senza leggere la storia dei commit.
 | 1 | `PDF_Agent/` estratto nel repo privato `applyme-pdf-agent` e collegato come submodule | `6fa4cea`; fork taggato `v0.1.0`, poi `v0.2.0`/`v0.2.1` |
 | 2 | PDF con template reale, colore di accento e foto | `bcbf018`, `d6ca9e5` |
 | 3 | Richiesta di revisione finale con notifica | `e451982` |
-| 4 | Test end-to-end con utente demo e correzioni | `9d87ad9`, `afdc31e`, `bd3f3c4`, `705025f`, `046e4fd`, `6dfe912` |
+| 4 | Test end-to-end con utente demo, correzioni e prove browser | `9d87ad9`, `afdc31e`, `bd3f3c4`, `705025f`, `046e4fd`, `6dfe912`, `36e88a9` |
 | 5 | Registro dei rischi (`docs/derisk.md`) | `51cbd16` |
-| 6 | Documentazione allineata e stato del lavoro | `bd3f3c4`, `76d56e8` |
+| 6 | Documentazione allineata e stato del lavoro | `bd3f3c4`, `76d56e8`, `fb8a2f4`, `a38c411` |
 | 7 | Workflow GitHub Pages e anteprima per il team | — (bloccato: piano GitHub senza Pages per repo privati; workflow non versionato per scope token) |

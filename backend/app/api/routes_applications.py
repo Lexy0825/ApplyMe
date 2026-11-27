@@ -30,6 +30,9 @@ class ApplicationSendRequest(BaseModel):
     to_email: str = Field(min_length=3, max_length=320)
     subject: str | None = Field(default=None, max_length=200)
     note: str | None = Field(default=None, max_length=2000)
+    # Layout of the CV attached to the email. ``modern`` adds the accent colour
+    # and the profile photo; ``classic`` is the monochrome fallback.
+    template: str = Field(default="modern", max_length=20)
 
 
 @router.post(
@@ -77,7 +80,7 @@ def send_application(
 
     pdf_client = get_pdf_agent_client()
     try:
-        cv_pdf = pdf_client.render(version.get("content") or {}, template="classic")
+        cv_pdf = pdf_client.render(version.get("content") or {}, template=payload.template)
         letter_pdf = pdf_client.render(
             {
                 "kind": "cover_letter",

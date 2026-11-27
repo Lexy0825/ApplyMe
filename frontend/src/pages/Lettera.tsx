@@ -50,6 +50,8 @@ export default function Lettera() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadingCv, setDownloadingCv] = useState(false);
+  const [cvTemplate, setCvTemplate] = useState<"modern" | "classic">("modern");
 
   /** Esegue un'azione, normalizza l'errore e restituisce `undefined` se fallisce. */
   async function run<T>(action: () => Promise<T>, failure: string): Promise<T | undefined> {
@@ -70,6 +72,21 @@ export default function Lettera() {
       "Il PDF non è disponibile.",
     );
     setDownloading(false);
+  }
+
+  async function downloadCv() {
+    if (!approvedVersion) return;
+    setDownloadingCv(true);
+    await run(
+      () =>
+        api.downloadCvPdf(
+          approvedVersion.id,
+          `CV-${jobId || "applyme"}-${cvTemplate}.pdf`,
+          cvTemplate,
+        ),
+      "Il PDF del CV non è disponibile.",
+    );
+    setDownloadingCv(false);
   }
 
   useEffect(() => {
@@ -138,6 +155,7 @@ export default function Lettera() {
           cvVersionId: approvedVersion.id,
           letterId: letter.id as string,
           toEmail: recipient.trim(),
+          template: cvTemplate,
         }),
       "Invio non riuscito.",
     );
@@ -304,6 +322,28 @@ export default function Lettera() {
             >
               <Download size={15} aria-hidden />
               {downloading ? "Preparo il PDF…" : "Scarica PDF"}
+            </Button>
+            <label className="flex items-center gap-2 text-[12px] text-ink-soft">
+              <span>CV</span>
+              <select
+                value={cvTemplate}
+                onChange={(event) =>
+                  setCvTemplate(event.target.value === "classic" ? "classic" : "modern")
+                }
+                aria-label="Stile del CV in PDF"
+                className="h-9 rounded-lg border border-rule-strong bg-surface px-2 text-sm text-ink"
+              >
+                <option value="modern">Moderno (colore e foto)</option>
+                <option value="classic">Classico (monocromatico)</option>
+              </select>
+            </label>
+            <Button
+              variant="ghost"
+              onClick={() => void downloadCv()}
+              disabled={downloadingCv || !approvedVersion}
+            >
+              <Download size={15} aria-hidden />
+              {downloadingCv ? "Preparo il CV…" : "Scarica CV in PDF"}
             </Button>
           </div>
 

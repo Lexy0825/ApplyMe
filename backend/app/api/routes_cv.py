@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, Response, status
@@ -507,6 +507,7 @@ def render_version(
     version_id: str,
     user: Annotated[Any, Depends(require_user)],
     client: Annotated[Any, Depends(user_client)],
+    template: Literal["classic", "modern", "compact"] = "modern",
 ) -> Response:
     """Rende una versione del CV in PDF: sempre un documento nuovo, mai un sovrascrittura."""
     from app.pdf_agent import PdfAgentError, get_pdf_agent_client, to_api_error
@@ -519,7 +520,7 @@ def render_version(
         raise errors.conflict("La versione del CV è vuota: non c'è nulla da rendere.")
 
     try:
-        pdf_bytes = get_pdf_agent_client().render(content)
+        pdf_bytes = get_pdf_agent_client().render(content, template=template)
     except PdfAgentError as exc:
         raise to_api_error(exc) from exc
     return Response(content=pdf_bytes, media_type="application/pdf")

@@ -96,9 +96,9 @@ async function describeError(response: Response): Promise<string> {
   return "Il servizio non è al momento disponibile. Riprova tra poco.";
 }
 
-async function downloadPdf(path: string, filename: string): Promise<void> {
+async function downloadPdf(path: string, filename: string, query = ""): Promise<void> {
   const token = await getAccessToken();
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${API_BASE}${path}${query}`, {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     signal: AbortSignal.timeout(60000),
@@ -515,8 +515,16 @@ export const api = {
     return mapCvVersion(row);
   },
 
-  async downloadCvPdf(versionId: string, filename = "cv-applyme.pdf"): Promise<void> {
-    await downloadPdf(`/v1/cv/versions/${encodeURIComponent(versionId)}/render`, filename);
+  async downloadCvPdf(
+    versionId: string,
+    filename = "cv-applyme.pdf",
+    template: "modern" | "classic" = "modern",
+  ): Promise<void> {
+    await downloadPdf(
+      `/v1/cv/versions/${encodeURIComponent(versionId)}/render`,
+      filename,
+      `?template=${template}`,
+    );
   },
 
   async downloadLetterPdf(letterId: string, filename = "lettera-applyme.pdf"): Promise<void> {
@@ -567,6 +575,7 @@ export const api = {
     toEmail: string;
     subject?: string;
     note?: string;
+    template?: "modern" | "classic";
   }): Promise<{ id: string; status: string }> {
     return request<{ id: string; status: string }>(
       "/v1/applications/send",
@@ -579,6 +588,7 @@ export const api = {
           to_email: payload.toEmail,
           subject: payload.subject,
           note: payload.note,
+          template: payload.template ?? "modern",
         }),
       },
       120000,

@@ -63,6 +63,9 @@ class AgentDataAccess(Protocol):
         headline: str | None,
         summary: str | None,
         facts: list[dict[str, Any]],
+        location: str | None = None,
+        seniority: str | None = None,
+        years_experience: float | None = None,
     ) -> None: ...
 
     def get_job(self, job_id: str) -> dict[str, Any] | None: ...

@@ -40,6 +40,9 @@ class SupabaseAgentData:
         headline: str | None,
         summary: str | None,
         facts: list[dict[str, Any]],
+        location: str | None = None,
+        seniority: str | None = None,
+        years_experience: float | None = None,
     ) -> None:
         profiles = ProfileRepository(self.client, self.user_id)
         payload: dict[str, Any] = {}
@@ -47,6 +50,14 @@ class SupabaseAgentData:
             payload["headline"] = headline[:200]
         if summary:
             payload["summary"] = summary[:4000]
+        # Senza questi tre campi il ranking non ha nulla da confrontare con la
+        # sede, la fascia e gli anni richiesti dall'annuncio.
+        if location:
+            payload["location"] = location[:200]
+        if seniority:
+            payload["seniority"] = seniority[:80]
+        if years_experience is not None:
+            payload["years_experience"] = years_experience
         if payload:
             profiles.upsert(payload)
         ProfileFactRepository(self.client, self.user_id).replace_inferred(facts)
@@ -196,10 +207,16 @@ class NullAgentData:
         headline: str | None,
         summary: str | None,
         facts: list[dict[str, Any]],
+        location: str | None = None,
+        seniority: str | None = None,
+        years_experience: float | None = None,
     ) -> None:
         self.profile = {
             "headline": headline,
             "summary": summary,
+            "location": location,
+            "seniority": seniority,
+            "years_experience": years_experience,
             "links": {},
             "preferences": {},
         }

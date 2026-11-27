@@ -8,7 +8,7 @@ from typing import Any
 from helpers import build_settings
 
 from app.agents.base import AgentContext
-from app.agents.profiling import ProfilingAgent, _Extraction, merge_catalog
+from app.agents.profiling import ProfilingAgent, _Extraction, merge_catalog, profile_fields
 from app.llm.base import LLMError, LLMResult
 from app.models.provenance import Provenance
 
@@ -93,8 +93,18 @@ class StubData:
         headline: str | None,
         summary: str | None,
         facts: list[dict[str, Any]],
+        location: str | None = None,
+        seniority: str | None = None,
+        years_experience: float | None = None,
     ) -> None:
-        self.saved = {"headline": headline, "summary": summary, "facts": facts}
+        self.saved = {
+            "headline": headline,
+            "summary": summary,
+            "facts": facts,
+            "location": location,
+            "seniority": seniority,
+            "years_experience": years_experience,
+        }
 
 
 def _run(llm: StubLLM) -> tuple[Any, StubData]:
@@ -182,3 +192,37 @@ def test_structured_skills_are_always_kept() -> None:
 
     labels = [fact["label"] for fact in facts if fact["kind"] == "skill"]
     assert labels == ["Python", "FastAPI", "PostgreSQL", "AWS", "Docker"]
+
+
+def test_location_years_and_seniority_come_from_the_document() -> None:
+    document = {
+        "basics": {"location": {"city": "Milano", "countryCode": "IT"}},
+        "work": [
+            {"role": "Backend Engineer", "start": "2018-03"},
+            {"role": "Software Engineer", "start": "2021-01"},
+        ],
+    }
+
+    fields = profile_fields(_Extraction(headline="Backend Engineer"), document)
+
+    assert fields["location"] == "Milano, IT"
+    assert fields["years_experience"] >= 8
+    assert fields["seniority"] == "senior"
+
+
+def test_model_fields_win_over_the_document() -> None:
+    fields = profile_fields(
+        _Extraction(
+            location="Torino, Italia",
+            seniority="mid",
+            years_experience=4.5,
+            headline="Backend Engineer",
+        ),
+        {"basics": {"location": "Milano"}},
+    )
+
+    assert fields == {
+        "location": "Torino, Italia",
+        "seniority": "mid",
+        "years_experience": 4.5,
+    }

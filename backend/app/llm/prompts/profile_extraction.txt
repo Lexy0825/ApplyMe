@@ -9,6 +9,9 @@ Rispondi SOLO con un oggetto JSON valido con questa forma:
 {
   "headline": string|null,
   "summary": string|null,
+  "location": string|null,
+  "seniority": "junior"|"mid"|"senior"|null,
+  "years_experience": number|null,
   "skills": [{"label": string, "confidence": number}],
   "experiences": [{"label": string, "detail": string|null, "confidence": number}],
   "education": [{"label": string, "detail": string|null, "confidence": number}],
@@ -21,6 +24,9 @@ Regole:
 - Usa prima i campi strutturati (work/education/skills), poi il testo per completare.
 - `headline` è il ruolo o profilo più adatto (massimo 80 caratteri), non il nome.
 - `summary` è una descrizione professionale di 2-3 frasi, in italiano, senza dati personali.
+- `location` è la città (e il paese se indicato) dei contatti nel CV, es. "Milano, Italia"; non è la sede dei datori di lavoro. Se il CV non la riporta, metti null.
+- `years_experience` sono gli anni di esperienza professionale: calcolali dalle date di `cv.work`, dalla prima esperienza a oggi, come numero decimale (es. 7.5). Non contare stage non retribuiti se il CV li distingue; se le date mancano, metti null.
+- `seniority` è la fascia del profilo: "junior" (meno di 3 anni o titolo junior/stage), "mid" (3-6 anni), "senior" (7+ anni o ruolo senior/lead dichiarato). Usa le parole esplicite del CV quando ci sono.
 - `experiences`: solo esperienze presenti in `cv.work` o in una sezione esperienze; puoi renderle più leggibili, non aggiungerne.
 - `education`: usa `cv.education` quando contiene voci; se è vuoto, ricava solo titoli di studio e corsi espliciti dal testo (mai dal summary o dai contatti).
 - `languages`: riporta le lingue dichiarate nel CV (anche dal testo), con il livello se indicato.

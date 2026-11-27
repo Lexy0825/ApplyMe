@@ -16,7 +16,9 @@ shape, the first-pass extraction is used and the run still succeeds.
 from __future__ import annotations
 
 import json
+import re
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
@@ -38,6 +40,9 @@ class _Fact(BaseModel):
 class _Extraction(BaseModel):
     headline: str | None = None
     summary: str | None = None
+    location: Any = None
+    seniority: str | None = None
+    years_experience: float | None = Field(default=None, ge=0, le=70)
     skills: list[_Fact] = Field(default_factory=list)
     experiences: list[_Fact] = Field(default_factory=list)
     education: list[_Fact] = Field(default_factory=list)
@@ -66,6 +71,102 @@ class _Catalog(BaseModel):
     soft_skills: list[_CatalogSkill] = Field(default_factory=list)
     experiences: list[_CatalogExperience] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+_START_RE = re.compile(r"(\d{4})(?:[-/](\d{1,2}))?")
+_SENIOR_WORDS = re.compile(
+    r"\b(senior|sr|lead|principal|staff|head|architect)\b", re.I
+)
+_JUNIOR_WORDS = re.compile(
+    r"\b(junior|jr|graduate|intern|internship|entry|stage|stagista|tirocinio|apprendist\w*)\b",
+    re.I,
+)
+
+
+def _normalize_location(value: Any) -> str | None:
+    """A location string from either a plain string or a structured object."""
+    if isinstance(value, dict):
+        parts = [
+            value.get("city"),
+            value.get("region"),
+            value.get("countryCode") or value.get("country"),
+        ]
+        text = ", ".join(str(part).strip() for part in parts if part)
+    else:
+        text = str(value or "")
+    text = " ".join(text.split()).strip(" ,-")
+    return text[:200] or None
+
+
+def _years_from_work(document: dict[str, Any] | None) -> float | None:
+    """Years between the earliest work start and today.
+
+    The CV dates are the source of truth: if the model omits the number, this
+    still gives the ranking a real value instead of zero.
+    """
+    doc = document if isinstance(document, dict) else {}
+    starts: list[tuple[int, int]] = []
+    for item in doc.get("work") or []:
+        if not isinstance(item, dict):
+            continue
+        match = _START_RE.search(str(item.get("start") or ""))
+        if match:
+            month = int(match.group(2) or 1)
+            starts.append((int(match.group(1)), max(1, min(12, month))))
+    if not starts:
+        return None
+    start_year, start_month = min(starts)
+    today = datetime.now(UTC)
+    months = (today.year - start_year) * 12 + (today.month - start_month)
+    return round(max(months, 0) / 12, 1)
+
+
+def _normalize_seniority(value: Any, years: float | None, headline: str | None) -> str | None:
+    text = str(value or "").strip().lower()
+    if text:
+        if "junior" in text or "entry" in text:
+            return "junior"
+        if "senior" in text or "lead" in text:
+            return "senior"
+        if "mid" in text or "intermediate" in text:
+            return "mid"
+    role = headline or ""
+    if _JUNIOR_WORDS.search(role):
+        return "junior"
+    if _SENIOR_WORDS.search(role):
+        return "senior"
+    if years is None:
+        return None
+    if years >= 7:
+        return "senior"
+    if years >= 3:
+        return "mid"
+    return "junior"
+
+
+def profile_fields(
+    extraction: _Extraction, document: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Location, seniority and years for the profile.
+
+    The model output wins; the structured CV is the fallback, so the ranking
+    always receives real values even when the model skips a field.
+    """
+    basics = (document or {}).get("basics") if isinstance(document, dict) else {}
+    basics = basics if isinstance(basics, dict) else {}
+    headline = extraction.headline or basics.get("headline")
+    location = _normalize_location(extraction.location) or _normalize_location(
+        basics.get("location")
+    )
+    years = extraction.years_experience
+    if years is None:
+        years = _years_from_work(document)
+    seniority = _normalize_seniority(extraction.seniority, years, headline)
+    return {
+        "location": location,
+        "seniority": seniority,
+        "years_experience": round(float(years), 1) if years is not None else None,
+    }
 
 
 def _cv_source(document: dict[str, Any], text: str) -> dict[str, Any]:
@@ -345,7 +446,10 @@ class ProfilingAgent:
         headline, summary, facts = merge_catalog(
             extraction, catalog, provenance, document
         )
-        ctx.data.save_profile_extraction(headline=headline, summary=summary, facts=facts)
+        fields = profile_fields(extraction, document)
+        ctx.data.save_profile_extraction(
+            headline=headline, summary=summary, facts=facts, **fields
+        )
 
         is_mock = llm_result.is_mock or bool(catalog_result and catalog_result.is_mock)
         warnings = list(extraction.warnings)
@@ -370,6 +474,7 @@ class ProfilingAgent:
             output={
                 "headline": headline,
                 "summary": summary,
+                **fields,
                 "facts": facts[:80],
                 "fact_count": len(facts),
                 "soft_skill_count": soft_skills,

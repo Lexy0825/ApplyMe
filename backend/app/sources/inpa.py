@@ -13,7 +13,8 @@ from app.sources.base import BaseSource, RawListing, SearchQuery, SourceUnavaila
 from app.sources.normalize import parse_date, plain_text
 
 DEFAULT_URL = "https://www.inpa.gov.it/wp-json/wp/v2/posts"
-_FIELDS = "id,date,link,title,excerpt"
+# `excerpt` è solo l'anticipazione: il bando completo sta in `content.rendered`.
+_FIELDS = "id,date,link,title,excerpt,content"
 _USER_AGENT = "ApplyMe/0.1 (+https://applyme.example)"
 
 
@@ -69,7 +70,11 @@ class InpaSource(BaseSource):
                     external_id=str(row.get("id") or row.get("link") or title),
                     title=title,
                     url=row.get("link"),
-                    description=plain_text((row.get("excerpt") or {}).get("rendered")) or None,
+                    description=plain_text(
+                        (row.get("content") or {}).get("rendered")
+                        or (row.get("excerpt") or {}).get("rendered")
+                    )
+                    or None,
                     posted_at=parse_date(row.get("date")),
                     mode="live",
                     verified=True,

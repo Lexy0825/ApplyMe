@@ -66,8 +66,11 @@ class JobicySource(BaseSource):
             location=row.get("jobGeo") or None,
             remote=True,
             url=row.get("url"),
-            # Gli excerpt arrivano con entità (`&hellip;`) e i description in HTML.
-            description=plain_text(row.get("jobExcerpt") or row.get("jobDescription")) or None,
+            # `jobExcerpt` è un teaser di ~380 caratteri: va usato solo se il
+            # testo completo manca, altrimenti l'annuncio arriva senza le
+            # tecnologie richieste e il punteggio di affinità non ha nulla da
+            # confrontare. Entrambi i campi possono contenere HTML ed entità.
+            description=plain_text(row.get("jobDescription") or row.get("jobExcerpt")) or None,
             salary_min=salary_min,
             salary_max=salary_max,
             salary_currency=currency if (salary_min or salary_max) else None,

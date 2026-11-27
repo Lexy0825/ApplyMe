@@ -261,3 +261,55 @@ def test_disabled_sources_are_not_search_warnings():
     ]
 
     assert _source_warnings(reports) == ["Fonte remotive: source_unavailable."]
+
+
+def test_jobicy_prefers_the_full_description_over_the_teaser(monkeypatch):
+    payload = {
+        "jobs": [
+            {
+                "id": 91,
+                "url": "https://jobicy.com/jobs/91",
+                "jobTitle": "Backend Software Engineer",
+                "companyName": "Northflank",
+                "jobGeo": "Europe",
+                # Il teaser è ciò che il sito mostra nelle card: non contiene le
+                # tecnologie, quindi da solo rende impossibile il match.
+                "jobExcerpt": "Northflank is a cutting-edge cloud platform&hellip;",
+                "jobDescription": "<p>You will use Python, PostgreSQL, Redis and Docker.</p>",
+                "pubDate": "2026-11-20 08:00:00",
+            }
+        ]
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return json_response(payload)
+
+    install_fake_httpx(monkeypatch, handler)
+
+    listings = JobicySource().search(SearchQuery(keywords="backend", limit=1))
+
+    assert "Python, PostgreSQL, Redis and Docker" in listings[0].description
+    assert "cutting-edge" not in listings[0].description
+
+
+def test_inpa_prefers_the_full_bando_over_the_excerpt(monkeypatch):
+    payload = [
+        {
+            "id": 700,
+            "date": "2026-11-21T10:00:00",
+            "link": "https://www.inpa.gov.it/concorso-backend/",
+            "title": {"rendered": "Concorso per specialisti backend"},
+            "excerpt": {"rendered": "<p>Selezione pubblica &hellip;</p>"},
+            "content": {
+                "rendered": "<p>Requisiti: Python, SQL e gestione documentale.</p>"
+            },
+        }
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return json_response(payload)
+
+    install_fake_httpx(monkeypatch, handler)
+    listings = InpaSource().search(SearchQuery(keywords="backend", limit=1))
+
+    assert "Requisiti: Python, SQL" in listings[0].description

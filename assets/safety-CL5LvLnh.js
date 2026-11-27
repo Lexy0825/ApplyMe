@@ -1,0 +1,1 @@
+function e(e){if(!e)return null;let t=e.trim();if(!t)return null;try{let e=new URL(t);return e.protocol!==`http:`&&e.protocol!==`https:`||!e.hostname||e.username||e.password?null:e.toString()}catch{return null}}function t(e,t=`/profilo`){if(typeof e!=`string`)return t;let n=e.trim();return!n.startsWith(`/`)||n.startsWith(`//`)||n.startsWith(`/\\`)?t:n}export{t as n,e as t};

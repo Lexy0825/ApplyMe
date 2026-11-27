@@ -130,24 +130,40 @@ backend/tests_local` (143 test), `pytest` del PDF Agent (47), `ruff`, `tsc`.
 autorizzi uno scope `workflow` (o installi una GitHub App) per versionare
 `.github/workflows/ci.yml`.
 
-## 10. Affinità sotto la soglia attesa
+## 10. Affinità: causa trovata e check chiuso
 
-**Prova.** Con 19 fatti di profilo e 6 keyword di ricerca, il punteggio massimo
-osservato è **60/100** (`Backend Software Engineer` @ Northflank), non il 70%
-atteso dal flusso.
+**Prova (prima).** Con 19 fatti di profilo e 6 keyword il massimo era **60/100**
+(`Backend Software Engineer` @ Northflank): `location`, `seniority` e
+`years_experience` restavano `null` e l'annuncio conteneva una sola competenza
+riconoscibile.
 
-**Causa.** Il ranking è lessicale: titolo (25%), competenze (35%), recency (10%),
-luogo (10%), seniority (20%). Le descrizioni delle fonti gratuite sono brevi e
-citano poche tecnologie; il profilo non ha `location`, `seniority` e
-`years_experience` compilati (arrivano `null` dall'estrazione), quindi quei
-componenti restano a metà.
+**Causa, su due lati.**
 
-**Mitigazione.** Le keyword strutturate del CV ora entrano sempre nei fatti
-(commit `afdc31e`), così il punteggio non crolla da una run all'altra.
+1. *Annuncio*: `JobicySource` preferiva `jobExcerpt` (un teaser di ~380
+   caratteri) a `jobDescription`, e `InpaSource` chiedeva solo `excerpt`. Il
+   testo completo non arrivava mai al database: tutti i 41 annunci Jobicy e gli
+   11 inPA stavano sotto i 500 caratteri (mediana 378), senza tecnologie da
+   confrontare. Dopo il re-fetch ne restano 8 su 352.
+2. *Profilo*: `save_profile_extraction` scriveva solo headline e summary. I tre
+   campi esistevano nello schema (`profiles.location/seniority/years_experience`)
+   e nella UI, ma nessun codice li valorizzava; il ranking poi usava solo le
+   preferenze esplicite (vuote) e ignorava del tutto `profile.seniority`.
 
-**Residuo.** Servono tre cose: arricchire il profilo (luogo, anni, seniority) dal
-CV, estrarre le competenze anche dalla descrizione dell'annuncio e valutare un
-matching semantico (embedding) al posto del confronto lessicale.
+**Fix (commit `705025f`, `046e4fd`, `6dfe912`).** Descrizione completa con il
+   teaser come ripiego; estrazione dei tre campi con ricavamento deterministico
+   dal documento (contatti per la sede, date di lavoro per gli anni, titolo per
+   la fascia); ranking che confronta la sede del profilo e la fascia dichiarata
+   con quella chiesta dal titolo. Pesi e soglie invariati.
+
+**Prova (dopo).** Stesso profilo, stesso catalogo: **82/100** su
+`Backend Software Engineer` @ Northflank — skills 0.71 (5 competenze citate),
+title 0.80, location 0.70, recency 1.00, seniority 1.00. Secondo classificato
+69.5 (`Senior Software Engineer, Backend` @ Customer.io).
+
+**Residuo.** Le fonti con testo breve (Careerjet, Jooble senza chiavi) restano
+povere; la scelta delle keyword pesa ancora molto ("python" trova 3 annunci,
+"backend" 25); un matching semantico renderebbe il confronto meno dipendente
+dalle parole esatte.
 
 ## 11. Nomi di stato fuorvianti
 

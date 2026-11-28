@@ -65,6 +65,10 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+integration = [
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pytest" },
+]
 migrate = [
     { name = "psycopg", extra = ["binary"] },
 ]
@@ -75,16 +79,18 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1.0" },
     { name = "firebase-functions", marker = "extra == 'deploy'", specifier = ">=0.6,<1.0" },
     { name = "httpx", specifier = ">=0.27,<1.0" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'integration'", specifier = ">=3.2,<4.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'migrate'", specifier = ">=3.2,<4.0" },
     { name = "pydantic", specifier = ">=2.9,<3.0" },
     { name = "pydantic-settings", specifier = ">=2.6,<3.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.9,<3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8,<9" },
+    { name = "pytest", marker = "extra == 'integration'", specifier = ">=8,<9" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.7" },
     { name = "supabase", specifier = ">=2.9,<3.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32,<1.0" },
 ]
-provides-extras = ["migrate", "deploy", "dev"]
+provides-extras = ["migrate", "deploy", "dev", "integration"]
 
 [[package]]
 name = "blinker"

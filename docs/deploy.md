@@ -124,3 +124,21 @@ quota_unavailable` (fail-closed) invece di lavorare gratis.
 esistono solo con `APP_ENV=local`; in produzione l'avvio elenca in un unico errore
 tutte le variabili mancanti o non distinte (CAPTCHA e pending signup non possono
 riusare la service role key).
+
+## Test RLS e concorrenza (`tests_integration`)
+
+La suite locale usa un doppio in memoria: RLS e `consume_quota` veri si provano
+solo su Postgres. Con Supabase locale:
+
+```bash
+supabase start                       # applica supabase/migrations
+cd backend
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+  uv run --extra dev --extra integration pytest tests_integration -m integration
+```
+
+Senza `DATABASE_URL` i test sono **saltati** (`pytest` non li raccoglie
+comunque: `testpaths` resta `tests_local`). Due utenti reali vengono creati in
+`auth.users`; per ogni tabella utente si verifica che B legga 0 righe e non possa
+aggiornarle né cancellarle. Il test di concorrenza lancia due transazioni su
+`consume_quota` a limite-1 e si aspetta un solo `allowed = true`.

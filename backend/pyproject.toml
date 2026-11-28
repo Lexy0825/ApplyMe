@@ -21,6 +21,8 @@ migrate = ["psycopg[binary]>=3.2,<4.0"]
 deploy = ["firebase-functions>=0.6,<1.0", "a2wsgi>=1.10,<2.0"]
 # Used by backend/tests (PDF Agent task) and by local checks.
 dev = ["pytest>=8,<9", "ruff>=0.7"]
+# RLS and consume_quota concurrency against a real Postgres (tests_integration).
+integration = ["pytest>=8,<9", "psycopg[binary]>=3.2,<4.0"]
 
 [tool.uv]
 package = false
@@ -30,6 +32,10 @@ package = false
 # `pytest tests` still runs the PDF Agent task's own suite.
 testpaths = ["tests_local"]
 pythonpath = ["."]
+# Integration tests need DATABASE_URL and are skipped otherwise.
+markers = [
+    "integration: richiede un Postgres con le migrazioni applicate (DATABASE_URL)",
+]
 addopts = "-q"
 
 [tool.ruff]
@@ -38,3 +44,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Le query SQL delle fixture restano su una riga: spezzarle peggiora la lettura.
+"tests_integration/*" = ["E501"]

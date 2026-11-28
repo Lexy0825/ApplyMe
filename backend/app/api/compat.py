@@ -265,13 +265,24 @@ def compat_job_contact(
     client: Annotated[Any, Depends(user_client)],
     _rate: Annotated[None, Depends(user_rate_limit("search"))],
 ) -> dict[str, Any]:
-    """Legge la pagina originale e ne estrae email o link di candidatura."""
+    """Legge la pagina originale e ne estrae email o link di candidatura.
+
+    Ogni indirizzo dice anche se appartiene al dominio dell'annuncio: la UI
+    chiede conferma solo quando non lo è.
+    """
+    from app.integrations.email import domain_matches
+
     row = JobRepository(client).get_job(job_id)
     if not row:
         from app.core import errors
 
         raise errors.not_found("job", job_id)
-    return contact_for_url(row.get("url"))
+    result = contact_for_url(row.get("url"))
+    result["email_details"] = [
+        {"email": address, "domain_matches_job": domain_matches(address, row.get("url"))}
+        for address in result.get("emails") or []
+    ]
+    return result
 
 
 @router.get("/cv/versions", summary="CV versions in the frontend's view model")

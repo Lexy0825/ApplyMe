@@ -21,7 +21,7 @@ from app.db.repositories.applications import APPLICATION_COLUMNS, ApplicationRep
 from app.db.repositories.cv import CvVersionRepository
 from app.db.repositories.jobs import JobRepository
 from app.db.repositories.letters import CoverLetterRepository
-from app.integrations.email import Attachment, normalize_address, send_email
+from app.integrations.email import Attachment, domain_matches, normalize_address, send_email
 from app.models.applications import (
     ApplicationCreate,
     ApplicationOut,
@@ -40,8 +40,11 @@ class ApplicationSendRequest(BaseModel):
     cv_version_id: str = Field(min_length=1, max_length=64)
     cover_letter_id: str = Field(min_length=1, max_length=64)
     to_email: str = Field(min_length=3, max_length=320)
-    subject: str | None = Field(default=None, max_length=200)
-    note: str | None = Field(default=None, max_length=2000)
+    subject: str | None = Field(default=None, max_length=150)
+    note: str | None = Field(default=None, max_length=1000)
+    # The UI asks before writing to an address outside the listing's domain;
+    # the server refuses anyway until the user confirms.
+    confirm_recipient_mismatch: bool = False
     # Layout of the CV attached to the email. ``modern`` adds the accent colour
     # and the profile photo; ``classic`` is the monochrome fallback.
     template: str = Field(default="modern", max_length=20)
@@ -83,6 +86,13 @@ def send_application(
         )
 
     recipient = normalize_address(payload.to_email)
+    if not domain_matches(recipient, job.get("url")) and not payload.confirm_recipient_mismatch:
+        raise errors.ApiError(
+            422,
+            errors.RECIPIENT_DOMAIN_MISMATCH,
+            "L'indirizzo non appartiene al dominio dell'annuncio. Conferma esplicitamente.",
+            details={"recipient_domain": recipient.rpartition("@")[2]},
+        )
     name = ((version.get("content") or {}).get("basics") or {}).get("name") or "Candidato"
     title = str(job.get("title") or "Annuncio")
     company = str(job.get("company") or "")
@@ -90,6 +100,8 @@ def send_application(
     body = str(letter.get("content") or "")
     if payload.note:
         body = f"{body}\n\n{payload.note}"
+    # The reply address is the confirmed one from the token, never a body field.
+    reply_to = (getattr(user, "email", None) or "").strip() or None
 
     # Sending is the most expensive step (two PDF renders plus an email): the
     # quota is checked here, on the server, before either render starts.
@@ -123,6 +135,8 @@ def send_application(
                 Attachment(filename=f"CV_{safe_name}.pdf", content=cv_pdf),
                 Attachment(filename=f"Lettera_{safe_name}.pdf", content=letter_pdf),
             ],
+            from_name=str(name),
+            reply_to=reply_to,
         )
     except errors.ApiError:
         raise
@@ -142,11 +156,12 @@ def send_application(
         row = repo.update(existing["id"], record) or existing
     else:
         row = repo.create(record)
+    sender = settings.mail_from or settings.smtp_username
     repo.record_event(
         row["id"],
         event_type="email_sent",
         to_status="submitted_manually",
-        note=f"Email inviata a {recipient} con CV e lettera approvati",
+        note=f"Email inviata da {sender} a {recipient} con CV e lettera approvati",
     )
     return application_out(row, repo.events(row["id"]))
 

@@ -35,6 +35,8 @@ QUOTA_EXCEEDED = "quota_exceeded"
 QUOTA_UNAVAILABLE = "quota_unavailable"
 LLM_RATE_LIMITED = "llm_rate_limited"
 LLM_INPUT_TOO_LARGE = "llm_input_too_large"
+RECIPIENT_DOMAIN_MISMATCH = "recipient_domain_mismatch"
+PURGE_INCOMPLETE = "purge_incomplete"
 
 
 class ApiError(Exception):

@@ -1,9 +1,10 @@
 """Outgoing email for job applications.
 
-The application email is sent through the user's configured SMTP mailbox. This
-keeps the feature provider-neutral and avoids putting a third-party API key in
-the browser. Only the final PDFs and the cover-letter text are attached; no CV
-content is written to logs.
+The platform sends from its own SMTP account on the user's behalf: ``From`` is
+``MAIL_FROM`` with the candidate's display name, ``Reply-To`` is the address the
+user confirmed, and ``Sender`` names the ApplyMe domain. Replies therefore reach
+the candidate while SPF/DKIM stay valid for the sending domain. Only the final
+PDFs and the cover-letter text are attached; no CV content is written to logs.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
+from urllib.parse import urlparse
 
 from app.config import Settings
 from app.core import errors
@@ -44,6 +46,24 @@ def normalize_address(value: str) -> str:
     return candidate
 
 
+def domain_matches(address: str | None, job_url: str | None) -> bool:
+    """Does ``address`` belong to the domain that hosts the listing?
+
+    ``jobs.acme.com`` and ``acme.com`` are the same company; anything else must
+    be confirmed by the user before the email leaves the platform.
+    """
+    local, _, email_domain = (address or "").rpartition("@")
+    del local
+    email_domain = email_domain.strip().lower()
+    host = (urlparse(job_url or "").hostname or "").lower()
+    host = host.removeprefix("www.")
+    if not email_domain or not host:
+        return False
+    if host == email_domain:
+        return True
+    return host.endswith(f".{email_domain}") or email_domain.endswith(f".{host}")
+
+
 def build_message(
     *,
     settings: Settings,
@@ -51,11 +71,20 @@ def build_message(
     subject: str,
     body: str,
     attachments: list[Attachment] | None = None,
+    from_name: str | None = None,
+    reply_to: str | None = None,
 ) -> EmailMessage:
     sender = normalize_address(settings.mail_from or settings.smtp_username)
+    display = (from_name or settings.mail_from_name or "ApplyMe").strip()[:120]
     message = EmailMessage()
-    message["From"] = formataddr((settings.mail_from_name or "ApplyMe", sender))
+    message["From"] = formataddr((display, sender))
     message["To"] = normalize_address(to_email)
+    if reply_to:
+        message["Reply-To"] = normalize_address(reply_to)
+    # The envelope domain must be ours: replies go to the candidate, bounces
+    # and SPF/DKIM stay with ApplyMe.
+    if settings.mail_sender:
+        message["Sender"] = normalize_address(settings.mail_sender)
     message["Subject"] = _HEADER_RE.sub(" ", subject).strip()[:200] or "Candidatura"
     message.set_content(body or "")
     for attachment in attachments or []:
@@ -82,6 +111,8 @@ def send_email(
     subject: str,
     body: str,
     attachments: list[Attachment] | None = None,
+    from_name: str | None = None,
+    reply_to: str | None = None,
 ) -> None:
     if not settings.email_configured:
         raise errors.ApiError(
@@ -95,6 +126,8 @@ def send_email(
         subject=subject,
         body=body,
         attachments=attachments,
+        from_name=from_name,
+        reply_to=reply_to,
     )
     security = (settings.smtp_security or "starttls").lower()
     try:

@@ -173,8 +173,10 @@ class Settings(BaseSettings):
     run_execution_mode: str = "sync"
 
     # --- Email / candidature ---------------------------------------------
-    # SMTP keeps the feature provider-neutral: the user's own mailbox sends the
-    # application, and no third-party API key is required.
+    # Platform SMTP: the service sends on the user's behalf. MAIL_FROM is the
+    # visible sender (display name = candidate), MAIL_SENDER is the ApplyMe
+    # envelope domain used in the Sender header, and replies go to the user's
+    # confirmed address through Reply-To.
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
@@ -183,6 +185,7 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: float = 20.0
     mail_from: str = ""
     mail_from_name: str = "ApplyMe"
+    mail_sender: str = ""
 
     # --- Uploads ---------------------------------------------------------
     max_cv_bytes: int = 8 * 1024 * 1024

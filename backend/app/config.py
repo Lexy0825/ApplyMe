@@ -58,7 +58,8 @@ class Settings(BaseSettings):
     )
 
     # --- application -----------------------------------------------------
-    app_env: str = "local"
+    # Required: an unset environment is a boot error, never a silent default.
+    app_env: str = ""
     log_level: str = "INFO"
     api_prefix: str = "/v1"
     backend_cors_origins: str = (
@@ -267,6 +268,38 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env.lower() in {"production", "prod"}
+
+    @property
+    def is_local(self) -> bool:
+        return self.app_env.lower() in {"local", "test", "dev", "development"}
+
+    def production_problems(self) -> list[str]:
+        """Everything a production boot needs, in one list.
+
+        The secrets must be distinct: reusing the service role key as the
+        CAPTCHA or pending-signup secret would let a leaked token do far more
+        than sign a redirect.
+        """
+        problems: list[str] = []
+        redirect = self.auth_confirm_redirect_url or ""
+        if not redirect or "127.0.0.1" in redirect or "localhost" in redirect:
+            problems.append("AUTH_CONFIRM_REDIRECT_URL (url pubblico di conferma)")
+        if not _is_real_secret(self.captcha_secret):
+            problems.append("CAPTCHA_SECRET")
+        elif self.captcha_secret == self.supabase_service_role_key:
+            problems.append("CAPTCHA_SECRET (deve essere diverso dalla service role key)")
+        if not _is_real_secret(self.auth_pending_secret):
+            problems.append("AUTH_PENDING_SECRET")
+        elif self.auth_pending_secret in {
+            self.supabase_service_role_key,
+            self.captcha_secret,
+        }:
+            problems.append("AUTH_PENDING_SECRET (deve essere un segreto distinto)")
+        if not _is_real_secret(self.pdf_agent_token):
+            problems.append("PDF_AGENT_TOKEN")
+        if not self.groq_configured:
+            problems.append("GROQ_API_KEY")
+        return problems
 
     def missing_dependencies(self) -> list[str]:
         missing: list[str] = []

@@ -21,6 +21,11 @@ _DOCS_PATHS = ("/docs", "/redoc", "/business/docs")
 def apply_security_headers(
     response: Any, settings: Any, *, path: str = ""
 ) -> None:
+    # API answers carry per-user data (usage, applications, exports): a shared
+    # cache or the browser's back-forward cache must not serve them to someone
+    # else.
+    if path.startswith(("/v1", "/api")):
+        response.headers.setdefault("Cache-Control", "no-store")
     for name, value in _BASE_HEADERS.items():
         response.headers.setdefault(name, value)
     if not any(path.endswith(suffix) for suffix in _DOCS_PATHS):

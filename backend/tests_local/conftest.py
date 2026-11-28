@@ -8,8 +8,13 @@ generated RSA key, so the asymmetric verification path is exercised for real.
 from __future__ import annotations
 
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# APP_ENV is mandatory, and `app.main` builds its module-level app at import
+# time: state the suite's environment before any app import happens.
+os.environ.setdefault("APP_ENV", "test")
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -19,6 +24,12 @@ from helpers import KID, b64url, build_settings
 
 from app.config import get_settings
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _require_app_env() -> None:
+    """APP_ENV is mandatory; the suite states its own value when unset."""
+    os.environ.setdefault("APP_ENV", "test")
 
 
 @pytest.fixture(scope="session")

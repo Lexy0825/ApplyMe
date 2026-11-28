@@ -102,3 +102,25 @@ nella console: senza DKIM le candidature finiscono in spam.
 - **Le immagini non sono state costruite** in questo ambiente (Docker non è
   installato sulla macchina di sviluppo): i Dockerfile sono verificati a mano,
   non da un `docker build`.
+
+## Rate limit, quote e stato di processo
+
+I limiti per utente (`search`, `llm`, `upload`, `send`, `feedback`) e quelli
+pubblici (login, waitlist) usano `SlidingWindowLimiter`, che tiene le finestre
+**in memoria nel processo**:
+
+- con **un solo worker** (il default di `uvicorn` e di `deploy/`) il limite è
+  esatto;
+- con più worker o più repliche ogni processo ha il proprio contatore, quindi il
+  limite effettivo è `limite × processi`. Per scalare orizzontalmente va spostato
+  in DB/Redis (una riga per utente e finestra) o in un rate limiter di frontiera.
+
+Le **quote** (`usage_events` + `consume_quota`) sono invece nel database e
+valgono globalmente qualunque sia il numero di processi. Richiedono la migrazione
+`0016_usage_quota.sql`: senza, le rotte costose rispondono `503
+quota_unavailable` (fail-closed) invece di lavorare gratis.
+
+`APP_ENV` è obbligatorio: se manca, l'avvio fallisce. `/docs` e `/openapi.json`
+esistono solo con `APP_ENV=local`; in produzione l'avvio elenca in un unico errore
+tutte le variabili mancanti o non distinte (CAPTCHA e pending signup non possono
+riusare la service role key).

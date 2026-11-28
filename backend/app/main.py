@@ -55,12 +55,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
 
+    if not settings.app_env:
+        raise RuntimeError(
+            "APP_ENV è obbligatorio (local | staging | production): senza, il "
+            "servizio non sa se può mostrare /docs o usare provider demo."
+        )
+
+    # A production boot with a silent fallback is worse than a failed boot: the
+    # whole list is reported at once so one deploy fixes all of it.
+    if settings.is_production:
+        problems = settings.production_problems()
+        if problems:
+            raise RuntimeError(
+                "Configurazione di produzione incompleta: " + "; ".join(problems)
+            )
+        provider_name, provider_is_mock = describe_llm(settings)
+        if provider_is_mock or not (
+            settings.groq_configured or settings.gemini_configured
+        ):
+            raise RuntimeError(
+                "APP_ENV=production richiede un provider LLM reale: "
+                f"imposta GROQ_API_KEY con una chiave valida. Provider attuale: {provider_name}."
+            )
+
+    # The interactive docs expose every schema and internal example: only a
+    # local instance gets them.
     app = FastAPI(
         title="ApplyMe API",
         version=__version__,
         description=DESCRIPTION,
-        openapi_url="/openapi.json",
-        docs_url="/docs",
+        openapi_url="/openapi.json" if settings.is_local else None,
+        docs_url="/docs" if settings.is_local else None,
         redoc_url=None,
     )
     app.state.settings = settings

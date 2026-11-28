@@ -7,11 +7,13 @@ import { EmptyState } from "../components/EmptyState";
 import { FeedbackButton } from "../components/FeedbackButton";
 import { Note } from "../components/Note";
 import { RateLimitNote } from "../components/RateLimitNote";
+import { SendDialog, type SendDraft } from "../components/SendDialog";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonBlock } from "../components/Skeleton";
 import { api } from "../lib/api";
 import { useAppState } from "../lib/appState";
-import { describeFailure } from "../lib/errors";
+import { useAuth } from "../lib/auth";
+import { describeFailure, errorCode } from "../lib/errors";
 import useAsync from "../lib/useAsync";
 import type { LetterView } from "../types";
 
@@ -20,6 +22,7 @@ const MAX_RECOMMENDED = 1800;
 export default function Lettera() {
   const { jobId = "" } = useParams();
   const { approvedCvJobId } = useAppState();
+  const { user } = useAuth();
 
   const { data: jobResult, loading: jobLoading, error: jobError } = useAsync(`job:${jobId}`, () =>
     api.getJob(jobId),
@@ -52,6 +55,9 @@ export default function Lettera() {
   const [recipient, setRecipient] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [mismatchRequired, setMismatchRequired] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadingCv, setDownloadingCv] = useState(false);
   const [cvTemplate, setCvTemplate] = useState<"modern" | "classic">("modern");
@@ -148,23 +154,54 @@ export default function Lettera() {
     setApproving(false);
   }
 
-  async function sendApplication() {
+  function openSendDialog() {
+    if (recipient.trim().length < 3) return;
+    setSendError(null);
+    setMismatchRequired(false);
+    setDialogOpen(true);
+  }
+
+  /**
+   * L'invio vero e proprio. Se il backend rifiuta per dominio diverso, il
+   * dialogo resta aperto con la conferma da spuntare: CV e lettera non si
+   * perdono perché non sono mai stati ricreati.
+   */
+  async function performSend(draft: SendDraft) {
     if (!approvedVersion || !letter?.id || letter.status !== "approved") return;
     setSending(true);
-    const result = await run(
-      () =>
-        api.sendApplication({
-          jobId,
-          cvVersionId: approvedVersion.id,
-          letterId: letter.id as string,
-          toEmail: recipient.trim(),
-          template: cvTemplate,
-        }),
-      "Invio non riuscito.",
-    );
-    if (result) setSent(true);
-    setSending(false);
+    setSendError(null);
+    try {
+      await api.sendApplication({
+        jobId,
+        cvVersionId: approvedVersion.id,
+        letterId: letter.id as string,
+        toEmail: recipient.trim(),
+        subject: draft.subject.trim() || undefined,
+        note: draft.note.trim() || undefined,
+        template: cvTemplate,
+        confirmRecipientMismatch: draft.confirmMismatch,
+      });
+      setSent(true);
+      setDialogOpen(false);
+      setMismatchRequired(false);
+    } catch (cause) {
+      if (errorCode(cause) === "recipient_domain_mismatch") setMismatchRequired(true);
+      setSendError(describeFailure(cause, "Invio non riuscito. Riprova."));
+    } finally {
+      setSending(false);
+    }
   }
+
+  const senderEmail = user?.email ?? "";
+  const senderName = user?.fullName?.trim() || senderEmail;
+  const recipientDomainMatch =
+    contact?.emails.find(
+      (entry) => entry.address.toLowerCase() === recipient.trim().toLowerCase(),
+    )?.domainMatches ?? null;
+  const sendAttachments = [
+    { label: "CV adattato", filename: `CV-${jobId || "applyme"}-${cvTemplate}.pdf` },
+    { label: "Lettera di presentazione", filename: `lettera-${jobId || "applyme"}.pdf` },
+  ];
 
   const description = job
     ? `Bozza per ${job.title} da ${job.company}. Modifica il testo, approvalla e invia la candidatura via email con CV e lettera.`
@@ -404,8 +441,11 @@ export default function Lettera() {
         {letter.status === "approved" && approvedVersion ? (
           <>
             <p className="mt-2 max-w-[65ch] text-[13px] leading-relaxed text-ink-soft">
-              La mail parte dalla tua casella configurata e allega il CV adattato approvato e questa
-              lettera in PDF. Controlla l'indirizzo del destinatario prima di inviare.
+              La mail parte da ApplyMe a tuo nome: il destinatario vede{" "}
+              <strong className="font-semibold text-ink">{senderName || "il tuo nome"}</strong>{" "}
+              come mittente e le risposte arrivano alla tua email confermata. Alleghiamo il CV
+              adattato approvato e questa lettera in PDF. Prima dell&apos;invio ti mostriamo un
+              riepilogo con oggetto, nota e allegati.
             </p>
             <div className="mt-4 flex max-w-xl flex-col gap-2 sm:flex-row">
               <div className="flex-1">
@@ -426,27 +466,40 @@ export default function Lettera() {
               </div>
               <Button
                 className="sm:mt-[22px] sm:h-10"
-                onClick={() => void sendApplication()}
+                onClick={openSendDialog}
                 disabled={sending || recipient.trim().length < 3}
+                data-testid="send-open"
               >
                 <Mail size={15} aria-hidden />
-                {sending ? "Invio…" : "Invia via email"}
+                Rivedi e invia
               </Button>
             </div>
             {contact && contact.emails.length > 0 ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-soft">
                 <span>{contact.notice}</span>
-                {contact.emails.map(({ address }) => (
+                {contact.emails.map(({ address, domainMatches }) => (
                   <button
                     key={address}
                     type="button"
                     onClick={() => {
                       setRecipient(address);
                       setSent(false);
+                      setSendError(null);
+                      setMismatchRequired(false);
                     }}
-                    className="rounded-full border border-rule-strong px-2.5 py-1 font-medium text-ink transition hover:border-pop hover:text-pop"
+                    className={
+                      domainMatches === false
+                        ? "rounded-full border border-alert/50 bg-alert-soft/50 px-2.5 py-1 font-medium text-ink transition hover:border-alert"
+                        : "rounded-full border border-rule-strong px-2.5 py-1 font-medium text-ink transition hover:border-pop hover:text-pop"
+                    }
+                    title={
+                      domainMatches === false
+                        ? "Dominio diverso da quello dell'annuncio: verifica prima di inviare"
+                        : undefined
+                    }
                   >
                     {address}
+                    {domainMatches === false ? " · dominio diverso" : ""}
                   </button>
                 ))}
               </div>
@@ -480,6 +533,22 @@ export default function Lettera() {
                 </Note>
               </div>
             ) : null}
+
+            <SendDialog
+              open={dialogOpen}
+              onClose={() => setDialogOpen(false)}
+              onSend={(draft) => void performSend(draft)}
+              senderName={senderName}
+              senderEmail={senderEmail}
+              recipient={recipient.trim()}
+              domainMatches={recipientDomainMatch}
+              jobTitle={job?.title ?? "Annuncio"}
+              company={job?.company ?? ""}
+              attachments={sendAttachments}
+              sending={sending}
+              error={sendError}
+              mismatchRequired={mismatchRequired}
+            />
           </>
         ) : (
           <div className="mt-3 max-w-xl">

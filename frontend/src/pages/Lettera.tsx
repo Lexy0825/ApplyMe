@@ -8,6 +8,7 @@ import { FeedbackButton } from "../components/FeedbackButton";
 import { Note } from "../components/Note";
 import { RateLimitNote } from "../components/RateLimitNote";
 import { SendDialog, type SendDraft } from "../components/SendDialog";
+import { UsageBlockedNote, UsageHint, usageAllows } from "../components/UsageMeter";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonBlock } from "../components/Skeleton";
 import { api } from "../lib/api";
@@ -15,6 +16,7 @@ import { useAppState } from "../lib/appState";
 import { useAuth } from "../lib/auth";
 import { describeFailure, errorCode } from "../lib/errors";
 import useAsync from "../lib/useAsync";
+import type { UsageResponse } from "../lib/usage";
 import type { LetterView } from "../types";
 
 const MAX_RECOMMENDED = 1800;
@@ -38,6 +40,13 @@ export default function Lettera() {
   // Recupero best-effort: l'email di candidatura sta nella pagina originale,
   // non nei dati della fonte.
   const { data: contact } = useAsync(`contact:${jobId}`, () => api.getJobContact(jobId));
+  const { data: usage } = useAsync<UsageResponse | null>("usage:letter", async () => {
+    try {
+      return await api.getUsage();
+    } catch {
+      return null;
+    }
+  });
   const job = jobResult?.data ?? null;
   const approvedVersion = cvResult ?? null;
   const approved = Boolean(approvedVersion) || approvedCvJobId === jobId;
@@ -258,11 +267,21 @@ export default function Lettera() {
           title="Nessuna bozza per questo annuncio"
           description="Genera la lettera dal CV adattato e approvato. Potrai modificarla, approvarla e inviarla via email con il CV in allegato."
           action={
-            <Button onClick={() => void generateLetter()} disabled={generating}>
-              {generating ? "Generazione in corso…" : "Genera lettera"}
-            </Button>
+            <div className="flex flex-col items-center gap-2">
+              <Button
+                onClick={() => void generateLetter()}
+                disabled={generating || !usageAllows(usage, "letter")}
+                data-testid="letter-generate"
+              >
+                {generating ? "Generazione in corso…" : "Genera lettera"}
+              </Button>
+              <UsageHint usage={usage} kind="letter" />
+            </div>
           }
         />
+        <div className="mt-4">
+          <UsageBlockedNote usage={usage} kind="letter" />
+        </div>
         {actionError ? (
           <div className="mt-4">
             <Note tone="error" title="Generazione non riuscita">
@@ -353,7 +372,7 @@ export default function Lettera() {
             <Button
               variant="secondary"
               onClick={() => void generateLetter()}
-              disabled={generating}
+              disabled={generating || !usageAllows(usage, "letter")}
             >
               {generating ? "Generazione…" : "Rigenera proposta"}
             </Button>
@@ -467,7 +486,9 @@ export default function Lettera() {
               <Button
                 className="sm:mt-[22px] sm:h-10"
                 onClick={openSendDialog}
-                disabled={sending || recipient.trim().length < 3}
+                disabled={
+                  sending || recipient.trim().length < 3 || !usageAllows(usage, "send")
+                }
                 data-testid="send-open"
               >
                 <Mail size={15} aria-hidden />
@@ -522,6 +543,10 @@ export default function Lettera() {
             <p className="mt-2 text-[12px] text-ink-soft">
               Allegati: CV adattato approvato e lettera di presentazione, entrambi in PDF.
             </p>
+            <div className="mt-2 space-y-2">
+              <UsageHint usage={usage} kind="send" />
+              <UsageBlockedNote usage={usage} kind="send" />
+            </div>
             {sent ? (
               <div className="mt-4 max-w-xl">
                 <Note tone="success" title="Candidatura inviata">

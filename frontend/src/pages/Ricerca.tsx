@@ -1,16 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
+import { UsageBlockedNote, UsageHint, usageAllows } from "../components/UsageMeter";
 import { EmptyState } from "../components/EmptyState";
 import { Field, TextInput, inputClass } from "../components/Field";
 import { JobRow } from "../components/JobRow";
 import { Note } from "../components/Note";
 import { PageHeader } from "../components/PageHeader";
+import { RateLimitNote } from "../components/RateLimitNote";
 import { SkeletonRows } from "../components/Skeleton";
 import { api } from "../lib/api";
+import { isRateLimitMessage } from "../lib/errors";
 import { estimateNetMonthly, formatEuro } from "../lib/salary";
 import { useAppState } from "../lib/appState";
 import useAsync from "../lib/useAsync";
+import type { UsageResponse } from "../lib/usage";
 import type {
   ApiResult,
   Job,
@@ -149,7 +153,25 @@ export default function Ricerca() {
   const [regenerating, setRegenerating] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [liveSources, setLiveSources] = useState<JobSource[] | null>(null);
   const { savedJobIds, toggleSaved } = useAppState();
+
+  // Catalogo delle fonti attive: le fonti spente o di sola fixture non devono
+  // comparire fra i filtri dell'utente.
+  useEffect(() => {
+    let active = true;
+    api
+      .listLiveSources()
+      .then((list) => {
+        if (active && list.length > 0) setLiveSources(list);
+      })
+      .catch(() => {
+        // Senza catalogo restano i default: la ricerca li riporta comunque.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -175,6 +197,14 @@ export default function Ricerca() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const { data: usage } = useAsync<UsageResponse | null>("usage:search", async () => {
+    try {
+      return await api.getUsage();
+    } catch {
+      return null;
+    }
+  });
+  const searchAllowed = usageAllows(usage, "search");
   const { data: result, loading, error } = useAsync<ApiResult<Job[]>>(
     prefsReady ? `jobs:${JSON.stringify(applied)}` : "jobs:waiting",
     () =>
@@ -184,6 +214,12 @@ export default function Ricerca() {
   );
   const jobs = result?.data ?? [];
   const inactiveSources = result?.inactiveSources ?? [];
+  // Le fonti spente o non configurate non occupano spazio nella UI: restano
+  // selezionabili solo quelle che hanno davvero girato.
+  const visibleSources = (liveSources ?? sources).filter(
+    (source) => !inactiveSources.includes(source),
+  );
+  const rateLimited = isRateLimitMessage(error);
   const salaryMin = form.salaryMin && form.salaryMin > 0 ? form.salaryMin : null;
   const netEstimate = estimateNetMonthly(salaryMin ?? 55_000);
 
@@ -601,7 +637,7 @@ export default function Ricerca() {
 
         <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-4">
           <span className="text-[12px] font-medium text-ink-soft">Fonti</span>
-          {sources.map((source) => (
+          {visibleSources.map((source) => (
             <FilterChip
               key={source}
               active={form.sources.includes(source)}
@@ -617,12 +653,20 @@ export default function Ricerca() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={form.sources.length === 0}>
+          <Button
+            type="submit"
+            disabled={form.sources.length === 0 || !searchAllowed}
+            data-testid="search-submit"
+          >
             Cerca annunci
           </Button>
           <Button type="button" variant="ghost" onClick={resetFilters}>
             Azzera i filtri
           </Button>
+        </div>
+        <div className="mt-2 space-y-2">
+          <UsageHint usage={usage} kind="search" />
+          <UsageBlockedNote usage={usage} kind="search" />
         </div>
       </form>
 
@@ -640,10 +684,13 @@ export default function Ricerca() {
       </div>
 
       {error ? (
-        <div className="mt-4">
-          <Note tone="error" title="Accesso alla ricerca non riuscito">
-            {error}
-          </Note>
+        <div className="mt-4 space-y-3">
+          <RateLimitNote message={error} />
+          {rateLimited ? null : (
+            <Note tone="error" title="Accesso alla ricerca non riuscito">
+              {error}
+            </Note>
+          )}
         </div>
       ) : null}
 

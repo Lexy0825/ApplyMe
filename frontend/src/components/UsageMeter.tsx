@@ -1,0 +1,166 @@
+import { Badge } from "./Badge";
+import { Note } from "./Note";
+import {
+  USAGE_KINDS,
+  USAGE_LABELS,
+  findUsage,
+  formatResetDate,
+  limitReachedMessage,
+  remaining,
+  usageNoun,
+  type UsageItem,
+  type UsageKind,
+  type UsageResponse,
+} from "../lib/usage";
+
+function percent(item: UsageItem): number {
+  if (item.limit <= 0) return 0;
+  return Math.min(100, Math.round((item.used / item.limit) * 100));
+}
+
+/** Barra usato/limite accessibile: il numero è anche nel testo, non solo nel colore. */
+export function UsageBar({ item, label }: { item: UsageItem; label: string }) {
+  const used = percent(item);
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[12.5px] font-medium text-ink">{label}</span>
+        <span className="text-[12px] tabular-nums text-ink-soft">
+          {item.used}/{item.limit}
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={item.limit}
+        aria-valuenow={item.used}
+        aria-valuetext={`${item.used} di ${item.limit}`}
+        className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-rule"
+      >
+        <div
+          className={used >= 100 ? "h-full rounded-full bg-alert" : "h-full rounded-full bg-pop"}
+          style={{ width: `${used}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Sezione "Utilizzo" delle Impostazioni: tutte le quote della beta con la data
+ * di azzeramento. Se il backend non risponde la sezione lo dice, senza numeri
+ * inventati.
+ */
+export function UsagePanel({
+  usage,
+  loading,
+  error,
+}: {
+  usage: UsageResponse | null;
+  loading: boolean;
+  error: string | null;
+}) {
+  const reset = formatResetDate(usage?.period.resets_at);
+
+  return (
+    <section aria-labelledby="usage-title" data-testid="usage-panel">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="usage-title" className="text-[20px]">
+          Utilizzo
+        </h2>
+        <Badge tone="marker">Beta</Badge>
+      </div>
+      <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-ink-soft">
+        Il piano beta è gratuito e ha un tetto mensile per ogni operazione
+        {reset ? `; i contatori si azzerano il ${reset}` : ""}. I limiti proteggono il
+        servizio dagli abusi: quando finisci gli utilizzi il pulsante si disattiva e ti
+        diciamo quando riparte.
+      </p>
+
+      {loading ? (
+        <p className="mt-4 text-[13px] text-ink-soft" role="status">
+          Carico gli utilizzi…
+        </p>
+      ) : null}
+
+      {error && !loading ? (
+        <div className="mt-4">
+          <Note tone="error" title="Utilizzi non disponibili">
+            {error}
+          </Note>
+        </div>
+      ) : null}
+
+      {usage ? (
+        <div className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+          {USAGE_KINDS.map((kind) => {
+            const item = findUsage(usage, kind);
+            if (!item) return null;
+            return (
+              <div key={kind}>
+                <UsageBar item={item} label={USAGE_LABELS[kind]} />
+                {item.daily_limit > 0 && item.daily_limit < item.limit ? (
+                  <p className="mt-1 text-[11.5px] text-ink-soft">
+                    Al giorno: {item.daily_used}/{item.daily_limit}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** Riga sintetica nelle pagine operative: quanti utilizzi restano e quando ripartono. */
+export function UsageHint({
+  usage,
+  kind,
+}: {
+  usage: UsageResponse | null | undefined;
+  kind: UsageKind;
+}) {
+  const item = findUsage(usage, kind);
+  if (!item) return null;
+  const left = remaining(item);
+  const reset = formatResetDate(usage?.period.resets_at);
+  return (
+    <p className="text-[12px] text-ink-soft" data-testid={`usage-hint-${kind}`}>
+      {left > 0 ? (
+        <>
+          Ti restano <strong className="font-semibold text-ink">{left}</strong>{" "}
+          {usageNoun(kind, left)} questo mese
+          {reset ? ` · si azzera il ${reset}` : ""}.
+        </>
+      ) : (
+        <>Nessun utilizzo disponibile{reset ? ` fino al ${reset}` : ""}.</>
+      )}
+    </p>
+  );
+}
+
+/** Nota esplicita quando l'operazione è bloccata dal limite. */
+export function UsageBlockedNote({
+  usage,
+  kind,
+}: {
+  usage: UsageResponse | null | undefined;
+  kind: UsageKind;
+}) {
+  const item = findUsage(usage, kind);
+  if (!item || remaining(item) > 0) return null;
+  return (
+    <Note tone="info" title="Limite della beta raggiunto">
+      {limitReachedMessage(kind, item, usage?.period.resets_at)}
+    </Note>
+  );
+}
+
+/** true/false: se l'operazione può partire secondo le quote. */
+export function usageAllows(usage: UsageResponse | null | undefined, kind: UsageKind): boolean {
+  const item = findUsage(usage, kind);
+  if (!item) return true;
+  return remaining(item) > 0;
+}

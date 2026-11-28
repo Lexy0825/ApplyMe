@@ -1,58 +1,69 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Badge } from "../components/Badge";
+import { Link, useNavigate } from "react-router-dom";
+import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { Button, buttonClass } from "../components/Button";
-import { Field, TextInput } from "../components/Field";
+import { FeedbackButton } from "../components/FeedbackButton";
 import { Note } from "../components/Note";
 import { PageHeader } from "../components/PageHeader";
-import { savedFilters, sourceOptions } from "../mocks/data";
-import { cn } from "../lib/cn";
+import { RateLimitNote } from "../components/RateLimitNote";
+import { UsagePanel } from "../components/UsageMeter";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { describeFailure } from "../lib/errors";
+import { readSession } from "../lib/session";
+import useAsync from "../lib/useAsync";
 import { resetTour, TOUR_RESTART_EVENT } from "../lib/visitor";
-import type { SourceOption } from "../types";
 
-function Switch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors",
-        checked ? "border-ink bg-ink" : "border-rule-strong bg-rule/50",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "block size-4 rounded-full bg-surface transition-transform",
-          checked ? "translate-x-[22px]" : "translate-x-1",
-        )}
-      />
-    </button>
-  );
-}
+const legalLinks = [
+  { to: "/privacy", label: "Informativa privacy" },
+  { to: "/termini", label: "Termini di servizio" },
+  { to: "/cookie", label: "Cookie policy" },
+  { to: "/ai-act", label: "Trasparenza AI" },
+];
+
+const CONFIRM_WORD = "ELIMINA";
 
 export default function Impostazioni() {
-  const [sources, setSources] = useState<SourceOption[]>(sourceOptions);
-  const [dailyLimit, setDailyLimit] = useState("25");
-  const [perSourceLimit, setPerSourceLimit] = useState("15");
-  const [saved, setSaved] = useState(false);
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const email = readSession()?.user.email ?? "";
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
+  const [exportDone, setExportDone] = useState(false);
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [purging, setPurging] = useState(false);
+  const [purgeError, setPurgeError] = useState<unknown>(null);
+  const usage = useAsync("usage:settings", () => api.getUsage());
 
-  function toggleSource(id: string) {
-    setSources((current) =>
-      current.map((source) => (source.id === id ? { ...source, enabled: !source.enabled } : source)),
-    );
-    setSaved(false);
+  async function exportData() {
+    setExporting(true);
+    setExportError(null);
+    setExportDone(false);
+    try {
+      await api.exportMyData();
+      setExportDone(true);
+    } catch (cause) {
+      setExportError(cause);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function purge() {
+    if (confirmText.trim().toUpperCase() !== CONFIRM_WORD) return;
+    setPurging(true);
+    setPurgeError(null);
+    try {
+      await api.purgeAccount();
+      // L'account non esiste più: la sessione locale va chiusa e l'utente
+      // riportato all'accesso con un messaggio esplicito.
+      await signOut();
+      navigate("/accedi", { replace: true, state: { deleted: true } });
+    } catch (cause) {
+      setPurgeError(cause);
+      setPurging(false);
+    }
   }
 
   return (
@@ -60,193 +71,219 @@ export default function Impostazioni() {
       <div data-tour="settings">
         <PageHeader
           title="Impostazioni"
-          description="Personalizza le fonti e le ricerche."
+          description="Account, dati personali e documenti del servizio."
         />
       </div>
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-10">
-          <section aria-labelledby="sources-title">
-            <h2 id="sources-title" className="text-[20px]">
-              Fonti
-            </h2>
-            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-ink-soft">
-              Attiva le fonti che vuoi includere nelle ricerche.
-            </p>
+      <div className="space-y-10">
+        <section aria-labelledby="account-title" className="border-b border-rule pb-8">
+          <h2 id="account-title" className="text-[20px]">
+            Il tuo account
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+            {email ? (
+              <>
+                Hai effettuato l&apos;accesso come{" "}
+                <strong className="font-semibold text-ink">{email}</strong>.
+              </>
+            ) : (
+              "Account attivo."
+            )}{" "}
+            Profilo, CV e candidature si gestiscono dalle rispettive sezioni.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link to="/profilo" className={buttonClass({ variant: "secondary" })}>
+              Vai al profilo
+            </Link>
+            <Link to="/cv" className={buttonClass({ variant: "secondary" })}>
+              CV e versioni
+            </Link>
+          </div>
+        </section>
 
-            <ul className="mt-5 divide-y divide-rule border-y border-rule">
-              {sources.map((source) => (
-                <li key={source.id} className="flex flex-wrap items-start justify-between gap-4 py-4">
-                  <div className="max-w-[52ch]">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium">{source.name}</p>
-                      {source.enabled ? <Badge tone="verified">Attiva</Badge> : <Badge>Disattivata</Badge>}
-                    </div>
-                    <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-                      {source.description}
-                    </p>
-                    <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">{source.note}</p>
-                  </div>
-                  <Switch
-                    checked={source.enabled}
-                    onChange={() => toggleSource(source.id)}
-                    label={`Attiva ${source.name}`}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
+        <section aria-labelledby="usage-title-wrapper" className="border-b border-rule pb-8">
+          <UsagePanel usage={usage.data} loading={usage.loading} error={usage.error} />
+        </section>
 
-          <section aria-labelledby="limits-title" className="border-t border-rule pt-8">
-            <h2 id="limits-title" className="text-[20px]">
-              Limiti di ricerca
-            </h2>
-            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-ink-soft">
-              Imposta il numero massimo di ricerche.
-            </p>
+        <section aria-labelledby="privacy-title">
+          <h2 id="privacy-title" className="text-[20px]">
+            Privacy e dati
+          </h2>
+          <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-ink-soft">
+            Puoi portarti via tutto e puoi cancellare tutto, senza scrivere all&apos;assistenza.
+            L&apos;esportazione contiene profilo, CV, versioni, lettere, candidature e le
+            segnalazioni che hai inviato.
+          </p>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <Field
-                label="Ricerche al giorno"
-                htmlFor="daily-limit"
-                hint="Totale su tutte le fonti attive."
-              >
-                <TextInput
-                  id="daily-limit"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={dailyLimit}
-                  onChange={(event) => {
-                    setDailyLimit(event.target.value);
-                    setSaved(false);
-                  }}
-                />
-              </Field>
-              <Field
-                label="Ricerche per fonte"
-                htmlFor="source-limit"
-                hint="Vale per LinkedIn e Indeed separatamente."
-              >
-                <TextInput
-                  id="source-limit"
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={perSourceLimit}
-                  onChange={(event) => {
-                    setPerSourceLimit(event.target.value);
-                    setSaved(false);
-                  }}
-                />
-              </Field>
-            </div>
-          </section>
-
-          <section aria-labelledby="filters-title" className="border-t border-rule pt-8">
-            <h2 id="filters-title" className="text-[20px]">
-              Filtri salvati
-            </h2>
-            <ul className="mt-4 divide-y divide-rule border-y border-rule">
-              {savedFilters.map((filter) => (
-                <li key={filter.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="text-[13px] font-medium">{filter.label}</p>
-                    <p className="text-[12px] text-ink-soft">
-                      {filter.filters.query} · {filter.filters.location}
-                      {filter.filters.remoteOnly ? " · solo remoto" : ""}
-                    </p>
-                  </div>
-                  <Link
-                    to={`/ricerca?q=${encodeURIComponent(filter.filters.query)}`}
-                    className="text-[13px] underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
-                  >
-                    Apri nella ricerca
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="data-title" className="border-t border-rule pt-8">
-            <h2 id="data-title" className="text-[20px]">
-              Affinità e dati personali
-            </h2>
-            <div className="mt-4 space-y-4 text-sm leading-relaxed text-ink-soft">
-              <p className="max-w-[68ch]">
-                L'affinità è calcolata dal ranking sui dati del profilo e non usa stipendi stimati.
-                Nell'annuncio mostriamo solo la retribuzione dichiarata dalla fonte.
-              </p>
-              <p className="max-w-[68ch]">
-                Il CV, i link e le lettere restano modificabili dal tuo profilo.
-              </p>
-            </div>
-          </section>
-
-          <section aria-labelledby="tour-title" className="border-t border-rule pt-8">
-            <h2 id="tour-title" className="text-[20px]">
-              Tutorial
-            </h2>
-            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-ink-soft">
-              Rivedi il percorso guidato su profilo, ricerca, CV e candidature. Puoi saltarlo in
-              qualsiasi momento; non viene mostrato di nuovo da solo.
+          <div className="mt-6 rounded-2xl border border-rule bg-surface p-5">
+            <h3 className="text-[16px] font-semibold text-ink">Esporta i miei dati</h3>
+            <p className="mt-1 max-w-[62ch] text-[13px] leading-relaxed text-ink-soft">
+              Scarica un file JSON con i dati conservati sul tuo account. Non contiene le
+              credenziali né i token di sessione.
             </p>
             <Button
               variant="secondary"
               className="mt-4"
-              onClick={() => {
-                resetTour("app");
-                window.dispatchEvent(new Event(TOUR_RESTART_EVENT));
-              }}
+              onClick={() => void exportData()}
+              disabled={exporting}
             >
-              Rivedi il tutorial
+              <Download size={15} aria-hidden />
+              {exporting ? "Preparo l'export…" : "Esporta i miei dati"}
             </Button>
-          </section>
+            {exportDone ? (
+              <div className="mt-4">
+                <Note tone="success" title="Export pronto">
+                  Il download è partito. Se il browser l&apos;ha bloccato, controlla i download
+                  recenti o riprova.
+                </Note>
+              </div>
+            ) : null}
+            {exportError ? (
+              <div className="mt-4 space-y-3">
+                <RateLimitNote cause={exportError} />
+                <Note tone="error" title="Export non riuscito">
+                  {describeFailure(exportError, "Non è stato possibile preparare l'export.")}
+                </Note>
+              </div>
+            ) : null}
+          </div>
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-6">
-            <Button onClick={() => setSaved(true)}>Salva impostazioni</Button>
-            <p className="text-[12px] text-ink-soft">
-              Le preferenze restano attive durante questa sessione.
+          <div className="mt-4 rounded-2xl border border-alert/40 bg-alert-soft/40 p-5">
+            <h3 className="text-[16px] font-semibold text-ink">Elimina account e dati</h3>
+            <p className="mt-1 max-w-[62ch] text-[13px] leading-relaxed text-ink-soft">
+              Cancella profilo, CV e relative versioni, lettere, candidature, segnalazioni e
+              l&apos;account di accesso. <strong className="font-semibold text-ink">Non è
+              reversibile</strong> e non potrai più accedere con questa email.
             </p>
-          </div>
 
-          {saved ? (
-            <Note tone="success" title="Preferenze aggiornate">
-              Fonti e limiti restano attivi durante questa sessione.
-            </Note>
-          ) : null}
-        </div>
-
-        <aside className="space-y-6 lg:border-l lg:border-rule lg:pl-8">
-          <div>
-            <h2 className="font-sans text-[13px] font-semibold">Stato delle fonti</h2>
-            <ul className="mt-3 space-y-2 text-[13px]">
-              {sources.map((source) => (
-                <li key={source.id} className="flex items-center justify-between gap-2">
-                  <span>{source.name}</span>
-                  <Badge tone={source.enabled ? "verified" : "neutral"}>
-                    {source.enabled ? "Attiva" : "Spenta"}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
+            {purgeOpen ? (
+              <div className="mt-4 space-y-3 border-t border-alert/30 pt-4">
+                <label htmlFor="purge-confirm" className="block text-[12px] font-medium text-ink">
+                  Per confermare, scrivi {CONFIRM_WORD}
+                </label>
+                <input
+                  id="purge-confirm"
+                  value={confirmText}
+                  onChange={(event) => setConfirmText(event.target.value)}
+                  autoComplete="off"
+                  className="h-10 w-full max-w-[220px] rounded-lg border border-rule-strong bg-surface px-3 text-sm uppercase tracking-widest text-ink focus:border-alert focus:ring-2 focus:ring-alert/20"
+                  placeholder={CONFIRM_WORD}
+                />
+                {purgeError ? (
+                  <div className="space-y-3">
+                    <RateLimitNote cause={purgeError} />
+                    <Note tone="error" title="Cancellazione non riuscita">
+                      {describeFailure(
+                        purgeError,
+                        "Non è stato possibile completare la cancellazione. Riprova.",
+                      )}
+                    </Note>
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    variant="primary"
+                    className="bg-alert hover:bg-alert/90"
+                    onClick={() => void purge()}
+                    disabled={purging || confirmText.trim().toUpperCase() !== CONFIRM_WORD}
+                  >
+                    <Trash2 size={15} aria-hidden />
+                    {purging ? "Cancellazione…" : "Elimina definitivamente"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setPurgeOpen(false);
+                      setConfirmText("");
+                      setPurgeError(null);
+                    }}
+                    disabled={purging}
+                  >
+                    Annulla
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                variant="secondary"
+                className="mt-4 border-alert/50 text-alert"
+                onClick={() => setPurgeOpen(true)}
+              >
+                <Trash2 size={15} aria-hidden />
+                Elimina account e dati
+              </Button>
+            )}
           </div>
+        </section>
 
-          <div className="border-t border-rule pt-5">
-            <h2 className="font-sans text-[13px] font-semibold">Cosa non facciamo</h2>
-            <ul className="mt-3 space-y-2 text-[12px] leading-relaxed text-ink-soft">
-              <li>Nessun login automatico o bypass di CAPTCHA.</li>
-              <li>Nessuna candidatura inviata al posto tuo.</li>
-              <li>La candidatura parte dalla pagina Lettera solo dopo l'approvazione di CV e lettera; richiede SMTP configurato.</li>
-            </ul>
-          </div>
+        <section aria-labelledby="service-title" className="border-t border-rule pt-8">
+          <h2 id="service-title" className="text-[20px]">
+            Come lavora ApplyMe
+          </h2>
+          <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
+            <li className="flex gap-2">
+              <ShieldCheck size={16} className="mt-0.5 shrink-0 text-verified" aria-hidden />
+              Nessuna candidatura parte da sola: servono CV approvato, lettera approvata e un tuo
+              clic.
+            </li>
+            <li className="flex gap-2">
+              <ShieldCheck size={16} className="mt-0.5 shrink-0 text-verified" aria-hidden />
+              Nessun login automatico su portali terzi, nessun CAPTCHA aggirato, nessuna rotazione
+              di proxy.
+            </li>
+            <li className="flex gap-2">
+              <ShieldCheck size={16} className="mt-0.5 shrink-0 text-verified" aria-hidden />
+              Ogni annuncio conserva il link alla fonte originale; le fonti senza chiave sono
+              Jobicy, Remotive e inPA.
+            </li>
+            <li className="flex gap-2">
+              <ShieldCheck size={16} className="mt-0.5 shrink-0 text-verified" aria-hidden />
+              Il punteggio di affinità è deterministico e spiegato: nessun modello decide al posto
+              tuo.
+            </li>
+          </ul>
+        </section>
 
-          <div className="border-t border-rule pt-5">
-            <Link to="/cv" className={buttonClass({ variant: "secondary", size: "sm", className: "w-full" })}>
-              Gestisci CV e versioni
-            </Link>
+        <section aria-labelledby="tour-title" className="border-t border-rule pt-8">
+          <h2 id="tour-title" className="text-[20px]">
+            Percorso guidato
+          </h2>
+          <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-ink-soft">
+            Rivedi le indicazioni su profilo, ricerca, CV e candidature. Puoi saltarle in qualsiasi
+            momento.
+          </p>
+          <Button
+            variant="secondary"
+            className="mt-4"
+            onClick={() => {
+              resetTour("app");
+              window.dispatchEvent(new Event(TOUR_RESTART_EVENT));
+            }}
+          >
+            Rivedi il tutorial
+          </Button>
+        </section>
+
+        <section aria-labelledby="legal-title" className="border-t border-rule pt-8">
+          <h2 id="legal-title" className="text-[20px]">
+            Documenti e assistenza
+          </h2>
+          <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
+            {legalLinks.map((link) => (
+              <li key={link.to}>
+                <Link
+                  to={link.to}
+                  className="text-ink-soft underline underline-offset-4 hover:text-ink"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5">
+            <FeedbackButton page="/impostazioni" />
           </div>
-        </aside>
+        </section>
       </div>
     </>
   );

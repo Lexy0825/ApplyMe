@@ -4,13 +4,18 @@ import { Badge } from "../components/Badge";
 import { Button, buttonClass } from "../components/Button";
 import { DiffRow, type Decision } from "../components/DiffRow";
 import { EmptyState } from "../components/EmptyState";
+import { FeedbackButton } from "../components/FeedbackButton";
 import { Note } from "../components/Note";
+import { RateLimitNote } from "../components/RateLimitNote";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonBlock } from "../components/Skeleton";
 import { StepFlow } from "../components/StepFlow";
+import { UsageBlockedNote, UsageHint, usageAllows } from "../components/UsageMeter";
 import { api } from "../lib/api";
 import { useAppState } from "../lib/appState";
+import { describeFailure } from "../lib/errors";
 import useAsync from "../lib/useAsync";
+import type { UsageResponse } from "../lib/usage";
 import type { CvChange, Job } from "../types";
 
 export default function Tailoring() {
@@ -19,6 +24,13 @@ export default function Tailoring() {
   const [liveChanges, setLiveChanges] = useState<CvChange[] | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const { data: usage } = useAsync<UsageResponse | null>("usage:tailoring", async () => {
+    try {
+      return await api.getUsage();
+    } catch {
+      return null;
+    }
+  });
   const { data: result, loading, error } = useAsync(`tailoring:${jobId}`, async () => {
     const [jobResult, changesResult] = await Promise.all([
       api.getJob(jobId),
@@ -44,7 +56,7 @@ export default function Tailoring() {
       setLiveChanges(generated.data);
     } catch (cause) {
       setGenerationError(
-        cause instanceof Error ? cause.message : "Non è stato possibile generare la proposta.",
+        describeFailure(cause, "Non è stato possibile generare la proposta."),
       );
     } finally {
       setGenerating(false);
@@ -111,6 +123,7 @@ export default function Tailoring() {
       onGenerate={generate}
       onApprove={approveAdapted}
       notice={result?.notice}
+      usage={usage}
     />
   );
 }
@@ -124,6 +137,7 @@ function TailoringWorkspace({
   onGenerate,
   onApprove,
   notice,
+  usage,
 }: {
   job: Job;
   changes: CvChange[];
@@ -133,7 +147,9 @@ function TailoringWorkspace({
   onGenerate: () => Promise<void>;
   onApprove: (accepted: string[]) => Promise<void>;
   notice?: string;
+  usage: UsageResponse | null;
 }) {
+  const tailoringAllowed = usageAllows(usage, "tailoring");
   const [decisions, setDecisions] = useState<Record<string, Decision>>(() =>
     Object.fromEntries(changes.map((change) => [change.id, change.status])),
   );
@@ -196,6 +212,13 @@ function TailoringWorkspace({
         }
       />
 
+      <div className="mt-4">
+        <Note tone="info" title="Generato con AI: controlla ogni modifica prima di approvare">
+          Il modello riordina e riformula ciò che è già nel tuo CV, ma può sbagliare o inventare
+          un dettaglio. Accetta solo le modifiche che corrispondono alla tua esperienza reale.
+        </Note>
+      </div>
+
       {notice ? (
         <div className="mt-4">
           <Note title="Origine della proposta">{notice}</Note>
@@ -230,8 +253,13 @@ function TailoringWorkspace({
         </div>
       ) : null}
 
+      <div className="mt-4">
+        <UsageBlockedNote usage={usage} kind="tailoring" />
+      </div>
+
       {generationError ? (
-        <div className="mt-4">
+        <div className="mt-4 space-y-3">
+          <RateLimitNote message={generationError} />
           <Note tone="error" title="Adattamento non riuscito">
             {generationError}
           </Note>
@@ -244,9 +272,16 @@ function TailoringWorkspace({
             title="Nessuna proposta per questo annuncio"
             description="Genera una proposta di adattamento: l'agente riordina e riformula solo ciò che è già nel CV, senza inventare esperienze."
             action={
-              <Button onClick={() => void onGenerate()} disabled={generating}>
-                {generating ? "Generazione in corso…" : "Genera adattamento"}
-              </Button>
+              <div className="flex flex-col items-center gap-2">
+                <Button
+                  onClick={() => void onGenerate()}
+                  disabled={generating || !tailoringAllowed}
+                  data-testid="tailoring-generate"
+                >
+                  {generating ? "Generazione in corso…" : "Genera adattamento"}
+                </Button>
+                <UsageHint usage={usage} kind="tailoring" />
+              </div>
             }
           />
         </div>
@@ -258,6 +293,15 @@ function TailoringWorkspace({
               {changes.length}. Le proposte non applicate lasciano il CV com'è.
             </p>
             <Badge tone="marker">{pending > 0 ? `${pending} da rivedere` : "Revisione completa"}</Badge>
+          </div>
+
+          <div className="mt-2 flex justify-end">
+            <FeedbackButton
+              page={`/tailoring/${job.id}`}
+              jobId={job.id}
+              compact
+              label="Questo suggerimento è sbagliato"
+            />
           </div>
 
           <section className="mt-2" aria-label="Modifiche proposte">

@@ -61,6 +61,14 @@ export class ApiHttpError extends Error {
   }
 }
 
+/** Esito della cancellazione account (`POST /v1/privacy/purge`). */
+export interface PurgeResult {
+  ok: boolean;
+  deleted: Record<string, number>;
+  storageRemoved: number;
+  accountDeleted: boolean;
+}
+
 /** Errore di autenticazione del backend. */
 export class ApiAuthError extends ApiHttpError {
   constructor(status: number) {
@@ -102,15 +110,20 @@ async function describeError(response: Response): Promise<ParsedError> {
   try {
     const body = (await response.json()) as {
       detail?: unknown;
+      errors?: unknown;
       error?: { message?: string; code?: string; details?: Record<string, unknown> };
     };
     const code = body.error?.code;
     const known = code ? ERROR_MESSAGES[code] : undefined;
     const detail = typeof body.detail === "string" ? body.detail : body.error?.message;
+    // `purge_incomplete` elenca i passi falliti in `errors`, non sotto `error`.
+    const details =
+      body.error?.details ??
+      (Array.isArray(body.errors) ? { errors: body.errors } : undefined);
     return {
       message: known ?? detail ?? "Il servizio non è al momento disponibile. Riprova tra poco.",
       code,
-      details: body.error?.details,
+      details,
     };
   } catch {
     // Il proxy restituisce HTML quando il backend è spento.
@@ -818,14 +831,33 @@ export const api = {
     downloadBlob(blob, `applyme-dati-${stamp}.json`);
   },
 
-  /** Elimina account e dati; dopo la chiamata la sessione non è più valida. */
-  async purgeAccount(): Promise<{ accountDeleted: boolean }> {
-    const row = await request<{ account_deleted?: boolean }>("/v1/privacy/purge", {
-      method: "POST",
-      body: JSON.stringify({ confirm: true, keep_account: false }),
-      // Il purge deve poter completare anche quando il backend è lento.
-    }, 60000);
-    return { accountDeleted: Boolean(row.account_deleted) };
+  /**
+   * Elimina account e dati. La sessione resta valida finché il backend non
+   * conferma `account_deleted`: se qualcosa non è stato cancellato la risposta
+   * è 502 `purge_incomplete` e l'utente deve poter riprovare senza perdere
+   * l'accesso.
+   */
+  async purgeAccount(): Promise<PurgeResult> {
+    const row = await request<{
+      ok?: boolean;
+      deleted?: Record<string, number>;
+      storage_removed?: number;
+      account_deleted?: boolean;
+    }>(
+      "/v1/privacy/purge",
+      {
+        method: "POST",
+        body: JSON.stringify({ confirm: true, keep_account: false }),
+        // Il purge deve poter completare anche quando il backend è lento.
+      },
+      60000,
+    );
+    return {
+      ok: row.ok !== false,
+      deleted: row.deleted ?? {},
+      storageRemoved: Number(row.storage_removed ?? 0),
+      accountDeleted: Boolean(row.account_deleted),
+    };
   },
 
   async listApplications(): Promise<Application[]> {

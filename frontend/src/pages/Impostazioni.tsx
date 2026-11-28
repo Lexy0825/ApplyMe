@@ -9,7 +9,7 @@ import { RateLimitNote } from "../components/RateLimitNote";
 import { UsagePanel } from "../components/UsageMeter";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { describeFailure } from "../lib/errors";
+import { describeFailure, errorCode, errorDetails } from "../lib/errors";
 import { readSession } from "../lib/session";
 import useAsync from "../lib/useAsync";
 import { resetTour, TOUR_RESTART_EVENT } from "../lib/visitor";
@@ -23,6 +23,37 @@ const legalLinks = [
 
 const CONFIRM_WORD = "ELIMINA";
 
+interface PurgeFailure {
+  step: string;
+  reason: string;
+}
+
+/** Nomi leggibili dei passi che il backend riporta in `errors[].step`. */
+function stepLabel(step: string): string {
+  if (step.startsWith("table:")) {
+    return `Dati nella tabella «${step.slice("table:".length)}»`;
+  }
+  if (step === "storage") return "File caricati (CV e PDF)";
+  if (step === "auth") return "Account di accesso";
+  return step;
+}
+
+/** Estrae l'elenco dei passi falliti da un 502 `purge_incomplete`. */
+function parsePurgeFailures(cause: unknown): PurgeFailure[] {
+  const raw = errorDetails(cause)?.errors;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const row = entry as { step?: unknown; reason?: unknown };
+    return [
+      {
+        step: typeof row.step === "string" ? row.step : "sconosciuto",
+        reason: typeof row.reason === "string" ? row.reason : "errore",
+      },
+    ];
+  });
+}
+
 export default function Impostazioni() {
   const { signOut } = useAuth();
   const navigate = useNavigate();
@@ -34,6 +65,7 @@ export default function Impostazioni() {
   const [confirmText, setConfirmText] = useState("");
   const [purging, setPurging] = useState(false);
   const [purgeError, setPurgeError] = useState<unknown>(null);
+  const [purgeFailures, setPurgeFailures] = useState<PurgeFailure[]>([]);
   const usage = useAsync("usage:settings", () => api.getUsage());
 
   async function exportData() {
@@ -54,14 +86,30 @@ export default function Impostazioni() {
     if (confirmText.trim().toUpperCase() !== CONFIRM_WORD) return;
     setPurging(true);
     setPurgeError(null);
+    setPurgeFailures([]);
     try {
-      await api.purgeAccount();
-      // L'account non esiste più: la sessione locale va chiusa e l'utente
-      // riportato all'accesso con un messaggio esplicito.
+      const result = await api.purgeAccount();
+      if (!result.ok || !result.accountDeleted) {
+        // Il backend non ha confermato: l'account esiste ancora, quindi non si
+        // esce e si mostra cosa manca.
+        setPurgeFailures(
+          result.ok
+            ? [{ step: "auth", reason: "account non confermato come eliminato" }]
+            : [],
+        );
+        setPurging(false);
+        return;
+      }
+      // Solo qui l'account non esiste più: la sessione locale va chiusa.
       await signOut();
       navigate("/accedi", { replace: true, state: { deleted: true } });
     } catch (cause) {
-      setPurgeError(cause);
+      if (errorCode(cause) === "purge_incomplete") {
+        // Nessun logout: la sessione serve proprio a riprovare.
+        setPurgeFailures(parsePurgeFailures(cause));
+      } else {
+        setPurgeError(cause);
+      }
       setPurging(false);
     }
   }
@@ -180,6 +228,40 @@ export default function Impostazioni() {
                     </Note>
                   </div>
                 ) : null}
+                {purgeFailures.length > 0 ? (
+                  <div
+                    className="space-y-3"
+                    role="alert"
+                    data-testid="purge-incomplete"
+                  >
+                    <Note tone="error" title="Cancellazione non completata">
+                      Non abbiamo cancellato tutto, quindi <strong>l&apos;account è
+                      ancora attivo e non sei stato disconnesso</strong>. Nessun dato è
+                      andato perso: riprova. Se il problema continua, scrivici dal
+                      pulsante «Segnala un problema».
+                    </Note>
+                    <ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-soft">
+                      {purgeFailures.map((failure) => (
+                        <li key={`${failure.step}-${failure.reason}`}>
+                          <strong className="font-semibold text-ink">
+                            {stepLabel(failure.step)}
+                          </strong>
+                          {": non rimosso ("}
+                          {failure.reason}
+                          {")"}
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      variant="secondary"
+                      onClick={() => void purge()}
+                      disabled={purging || confirmText.trim().toUpperCase() !== CONFIRM_WORD}
+                      data-testid="purge-retry"
+                    >
+                      {purging ? "Nuovo tentativo…" : "Riprova la cancellazione"}
+                    </Button>
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap gap-3">
                   <Button
                     variant="primary"
@@ -196,6 +278,7 @@ export default function Impostazioni() {
                       setPurgeOpen(false);
                       setConfirmText("");
                       setPurgeError(null);
+                      setPurgeFailures([]);
                     }}
                     disabled={purging}
                   >

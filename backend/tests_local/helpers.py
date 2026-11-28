@@ -138,6 +138,11 @@ class FakeTable:
         self.calls.append("update")
         return self
 
+    def delete(self) -> FakeTable:
+        self.action = "delete"
+        self.calls.append("delete")
+        return self
+
     def eq(self, column: str, value: Any) -> FakeTable:
         self.filters.append((column, value))
         return self
@@ -207,6 +212,10 @@ class FakeTable:
             for row in matched:
                 row.update(self.payload)
             return Result(matched)
+        if self.action == "delete":
+            removed = [row for row in self.rows if row in matched]
+            self.rows[:] = [row for row in self.rows if row not in matched]
+            return Result(removed)
         return Result(matched[: self.max_rows] if self.max_rows else matched)
 
 
@@ -224,6 +233,25 @@ class FakeStorageBucket:
 
     def download(self, path: str) -> bytes:
         return self.objects[path]
+
+    def list(self, path: str = "", options: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """PostgREST-like listing: entries directly under ``path``."""
+        prefix = f"{path.rstrip('/')}/" if path else ""
+        entries: dict[str, dict[str, Any]] = {}
+        for name in self.objects:
+            if not name.startswith(prefix):
+                continue
+            rest = name[len(prefix) :]
+            head, _, tail = rest.partition("/")
+            if tail:
+                entries.setdefault(head, {"name": head, "id": None})
+            else:
+                entries.setdefault(head, {"name": head, "id": "object"})
+        rows = list(entries.values())
+        options = options or {}
+        offset = int(options.get("offset") or 0)
+        limit = int(options.get("limit") or 100)
+        return rows[offset : offset + limit]
 
     def remove(self, paths: list[str]) -> dict[str, Any]:
         for path in paths:

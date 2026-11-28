@@ -32,6 +32,8 @@ from app.db.repositories.letters import LETTER_COLUMNS
 from app.db.repositories.matches import MatchRepository
 from app.db.repositories.profiles import ProfileFactRepository, ProfileRepository
 from app.db.repositories.runs import RUN_COLUMNS
+from app.integrations.supabase_auth import SupabaseAuthService
+from app.logging import get_logger
 
 router = APIRouter(prefix="/privacy", tags=["privacy"])
 
@@ -53,6 +55,8 @@ _PURGE_ORDER = (
     "searches",
     "idempotency_keys",
     "audit_log",
+    "user_feedback",
+    "usage_events",
     "profiles",
 )
 
@@ -64,9 +68,49 @@ class PurgeRequest(BaseModel):
     )
 
 
+class PurgeFailure(BaseModel):
+    """One phase that did not complete; retrying the purge is safe."""
+
+    step: str
+    reason: str
+
+
 class PurgeResponse(BaseModel):
-    deleted: dict[str, int]
+    ok: bool = True
+    deleted: dict[str, int] = Field(default_factory=dict)
+    storage_removed: int = 0
+    account_deleted: bool = False
     deleted_at: str
+    errors: list[PurgeFailure] = Field(default_factory=list)
+
+
+def _failure_reason(exc: BaseException) -> str:
+    """A short code, never the provider's message (it can echo user data)."""
+    return (exc.__class__.__name__ or "error")[:60]
+
+
+def _storage_paths(storage: Any, prefix: str) -> list[str]:
+    """Every object under ``prefix``, folders included (Storage lists one level)."""
+    paths: list[str] = []
+    pending = [prefix]
+    while pending:
+        current = pending.pop()
+        offset = 0
+        while True:
+            entries = storage.list(current, {"limit": 100, "offset": offset}) or []
+            for entry in entries:
+                name = str(entry.get("name") or "")
+                if not name:
+                    continue
+                full = f"{current.rstrip('/')}/{name}"
+                if entry.get("id") is None:
+                    pending.append(full)
+                else:
+                    paths.append(full)
+            if len(entries) < 100:
+                break
+            offset += 100
+    return paths
 
 
 @router.get("/export", summary="Export every stored record for the current user")
@@ -142,27 +186,83 @@ def purge_my_data(
     if not payload.confirm:
         raise errors.bad_request("Imposta confirm=true per cancellare i dati.")
     uid = str(user.user_id)
-
-    documents = CvDocumentRepository(client, uid).list_documents(limit=500)
-    removed_files = 0
-    for document in documents:
-        try:
-            service.storage.from_(settings.supabase_storage_bucket).remove([document["storage_path"]])
-            removed_files += 1
-        except Exception:  # noqa: BLE001 - continue with metadata deletion
-            pass
-
+    logger = get_logger("privacy")
+    failures: list[PurgeFailure] = []
     deleted: dict[str, int] = {}
+    removed = 0
+
+    def incomplete() -> Any:
+        from fastapi.responses import JSONResponse
+
+        logger.error(
+            "purge_incomplete",
+            extra={"steps": [failure.step for failure in failures], "reason": "see details"},
+        )
+        return JSONResponse(
+            status_code=502,
+            content={
+                "ok": False,
+                "errors": [failure.model_dump(mode="json") for failure in failures],
+                "deleted": deleted,
+                "storage_removed": removed,
+                "account_deleted": False,
+            },
+        )
+
+    # 1. Storage: every object under "{user_id}/", not just the paths the DB
+    #    remembers. A failed listing stops the purge before the account dies.
+    storage = service.storage.from_(settings.supabase_storage_bucket)
+    prefix = f"{uid}/"
+    try:
+        paths = _storage_paths(storage, prefix)
+    except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+        failures.append(PurgeFailure(step="storage", reason=_failure_reason(exc)))
+        paths = []
+    for start in range(0, len(paths), 100):
+        chunk = paths[start : start + 100]
+        try:
+            storage.remove(chunk)
+            removed += len(chunk)
+        except Exception as exc:  # noqa: BLE001
+            failures.append(PurgeFailure(step="storage", reason=_failure_reason(exc)))
+            break
+    if not failures:
+        try:
+            if _storage_paths(storage, prefix):
+                failures.append(PurgeFailure(step="storage", reason="objects_remaining"))
+        except Exception as exc:  # noqa: BLE001
+            failures.append(PurgeFailure(step="storage", reason=_failure_reason(exc)))
+
+    # 2. Tables: each one either reports its row count or names itself.
     for table in _PURGE_ORDER:
         try:
             rows = client.table(table).delete().eq("user_id", uid).execute().data or []
             deleted[table] = len(rows)
-        except Exception as exc:  # noqa: BLE001 - report, do not abort half-way silently
-            from app.logging import get_logger
-
-            get_logger("privacy").warning(
-                "purge_table_failed", extra={"table": table, "reason": str(exc)[:120]}
+        except Exception as exc:  # noqa: BLE001 - reported in the response
+            failures.append(
+                PurgeFailure(step=f"table:{table}", reason=_failure_reason(exc))
             )
             deleted[table] = 0
-    deleted["storage_objects"] = removed_files
-    return PurgeResponse(deleted=deleted, deleted_at=to_iso(utcnow()))
+
+    # 3. Auth last: while a phase failed the user must keep the token that lets
+    #    them retry the same, already idempotent, purge.
+    if failures:
+        return incomplete()
+
+    account_deleted = False
+    if not payload.keep_account:
+        try:
+            account_deleted = bool(SupabaseAuthService(settings, None).delete_user(uid))
+        except Exception as exc:  # noqa: BLE001
+            failures.append(PurgeFailure(step="auth", reason=_failure_reason(exc)))
+            return incomplete()
+        if not account_deleted:
+            failures.append(PurgeFailure(step="auth", reason="not_deleted"))
+            return incomplete()
+
+    return PurgeResponse(
+        deleted=deleted,
+        deleted_at=to_iso(utcnow()),
+        account_deleted=account_deleted,
+        storage_removed=removed,
+    )

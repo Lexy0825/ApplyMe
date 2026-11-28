@@ -1,10 +1,11 @@
+import { Link } from "react-router-dom";
 import { LegalPage } from "../components/LegalPage";
 
 export default function Termini() {
   return (
     <LegalPage
       title="Termini di servizio"
-      updated="18 novembre 2026"
+      updated="28 novembre 2026"
       intro={
         <>
           Queste condizioni regolano l&apos;uso di ApplyMe. In sintesi: il prodotto ti assiste,
@@ -15,8 +16,9 @@ export default function Termini() {
     >
       <h2>1. Parti e oggetto</h2>
       <p>
-        Il servizio è fornito da <strong>[Ragione sociale]</strong>, <strong>[indirizzo]</strong>,
-        P.IVA <strong>[numero]</strong> (&quot;ApplyMe&quot;, &quot;noi&quot;). Oggetto: messa a
+        Il servizio è fornito da <strong>[DA COMPILARE: ragione sociale]</strong>,{" "}
+        <strong>[DA COMPILARE: indirizzo]</strong>, P.IVA <strong>[DA COMPILARE]</strong>{" "}
+        (&quot;ApplyMe&quot;, &quot;noi&quot;). Oggetto: messa a
         disposizione di uno strumento software che estrae un profilo professionale dal CV,
         cerca annunci, propone adattamenti del CV e lettere di presentazione e tiene traccia
         delle candidature. Il contratto si conclude con la creazione dell&apos;account e
@@ -40,9 +42,10 @@ export default function Termini() {
       <h2>3. Piani, prezzi e pagamenti</h2>
       <ul>
         <li>
-          I piani e i prezzi applicabili sono quelli pubblicati su{" "}
-          <a href="/prezzi">/prezzi</a> al momento dell&apos;acquisto. I prezzi per i
-          consumatori sono comprensivi di IVA; quelli per le aziende sono al netto di IVA.
+          Durante la beta il servizio è gratuito: non ci sono piani a pagamento attivi.
+          Se in futuro introdurremo un piano a pagamento, prezzi e condizioni saranno
+          pubblicati su <Link to="/prezzi">/prezzi</Link> prima di poter acquistare; i
+          prezzi per i consumatori saranno comprensivi di IVA.
         </li>
         <li>
           Il <strong>Pass 30 giorni</strong> è un acquisto singolo: non si rinnova
@@ -51,7 +54,7 @@ export default function Termini() {
         <li>
           Il piano <strong>Pro</strong> (mensile o annuale) si rinnova automaticamente salvo
           disdetta; la disdetta si effettua dalle impostazioni dell&apos;account o scrivendo a{" "}
-          <a href="mailto:assistenza@example.com">assistenza@example.com</a> e ha effetto dalla
+          <strong>[DA COMPILARE: email assistenza]</strong> e ha effetto dalla
           scadenza del periodo in corso. Non sono previsti rimborsi per periodi già fruiti,
           fatti salvi i diritti inderogabili del consumatore.
         </li>
@@ -70,7 +73,7 @@ export default function Termini() {
       <p>
         Se sei un consumatore hai diritto di recedere entro 14 giorni dalla conclusione del
         contratto, senza motivazione, scrivendo a{" "}
-        <a href="mailto:assistenza@example.com">assistenza@example.com</a>. Se hai chiesto di
+        <strong>[DA COMPILARE: email assistenza]</strong>. Se hai chiesto di
         iniziare subito l&apos;erogazione del servizio digitale e hai acconsentito alla
         perdita del recesso, il diritto si estingue al completamento dell&apos;erogazione; in
         caso di recesso entro i termini rimborsiamo il corrispettivo secondo l&apos;art. 57
@@ -103,6 +106,10 @@ export default function Termini() {
 
       <h2>6. Contenuti generati dall&apos;intelligenza artificiale</h2>
       <p>
+        Il servizio è in <strong>beta</strong>: funzioni e testi possono cambiare e possiamo
+        sospendere o modificare una funzione senza preavviso, dandone notizia nella pagina.
+      </p>
+      <p>
         Le proposte di adattamento del CV, le sintesi e le lettere sono generate
         automaticamente e <strong>possono contenere errori</strong>: informazioni inventate,
         competenze non tue, toni inadatti. Restano proposte fino alla tua approvazione e devi
@@ -112,7 +119,8 @@ export default function Termini() {
         </strong>
         : presentare contenuti non veritieri può avere conseguenze anche gravi sul piano
         contrattuale e deontologico. ApplyMe non invia candidature senza un tuo comando
-        esplicito.
+        esplicito. Non garantiamo colloqui, selezioni o assunzioni: l&apos;esito dipende da
+        aziende e processi che non controlliamo.
       </p>
 
       <h2>7. Contenuti tuoi e licenza</h2>
@@ -148,10 +156,10 @@ export default function Termini() {
 
       <h2>10. Reclami, legge applicabile e foro</h2>
       <p>
-        Scrivici a <a href="mailto:assistenza@example.com">assistenza@example.com</a> prima di
+        Scrivici a <strong>[DA COMPILARE: email assistenza]</strong> prima di
         qualsiasi azione: rispondiamo entro 30 giorni. Si applica la legge italiana. Per i
         consumatori è competente il foro del luogo di residenza o domicilio; per gli altri il
-        foro di <strong>[città]</strong>. I consumatori possono rivolgersi a un organismo di
+        foro di <strong>[DA COMPILARE: città del foro]</strong>. I consumatori possono rivolgersi a un organismo di
         mediazione/ADR o alla piattaforma europea di risoluzione delle controversie.
       </p>
 

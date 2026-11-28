@@ -5,6 +5,7 @@ import {
   LogOut,
   Search,
   SlidersHorizontal,
+  Tag,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { cn } from "../lib/cn";
+import { FeedbackButton } from "./FeedbackButton";
 import { PalettePicker } from "./PalettePicker";
 import { Sheet } from "./Sheet";
 
@@ -28,6 +30,7 @@ const navItems: NavItem[] = [
   { to: "/ricerca", label: "Ricerca annunci", icon: Search },
   { to: "/applicazioni", label: "Applicazioni", icon: ClipboardList },
   { to: "/impostazioni", label: "Impostazioni", icon: SlidersHorizontal },
+  { to: "/prezzi", label: "Prezzi e limiti", icon: Tag },
 ];
 
 function Account({ onDone }: { onDone?: () => void }) {
@@ -182,6 +185,30 @@ export function AppShell() {
       >
         <div className="mx-auto w-full max-w-[1180px]">
           <Outlet />
+          <footer className="mt-12 border-t border-rule pt-5">
+            <nav aria-label="Documenti e prezzi">
+              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[12px]">
+                <li>
+                  <Link to="/prezzi" className="text-ink-soft underline underline-offset-4 hover:text-ink">
+                    Prezzi e limiti
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/privacy" className="text-ink-soft underline underline-offset-4 hover:text-ink">
+                    Privacy
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/termini" className="text-ink-soft underline underline-offset-4 hover:text-ink">
+                    Termini
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+            <div className="mt-4">
+              <FeedbackButton page={location.pathname} />
+            </div>
+          </footer>
         </div>
       </main>
     </div>

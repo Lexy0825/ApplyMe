@@ -7,6 +7,7 @@ import { Note } from "../components/Note";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonRows } from "../components/Skeleton";
 import { api } from "../lib/api";
+import { REVIEW_ENABLED } from "../lib/flags";
 import { formatDate } from "../lib/format";
 import { readSession } from "../lib/session";
 import useAsync from "../lib/useAsync";
@@ -167,29 +168,33 @@ export default function Applicazioni() {
                   </Link>
                 </div>
 
-                {isReviewRequested(application) ? (
-                  <div className="mt-4">
-                    <Note tone="info" title="Revisione finale richiesta">
-                      In attesa del riscontro di un revisore. Aggiorna lo stato quando arriva.
-                    </Note>
-                  </div>
-                ) : (
-                  <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      className={buttonClass({ variant: "secondary" })}
-                      onClick={() => void askForReview(application)}
-                      disabled={reviewPending === application.id}
-                    >
-                      {reviewPending === application.id
-                        ? "Invio la richiesta…"
-                        : "Richiedi revisione finale"}
-                    </button>
-                    <span className="text-[12px] text-ink-soft">
-                      Un revisore controlla CV e lettera prima dell'invio.
-                    </span>
-                  </div>
-                )}
+                {/* La revisione umana non è attiva in beta: il pulsante esiste
+                    solo se l'ambiente la abilita, e solo su candidature inviate. */}
+                {REVIEW_ENABLED && application.status === "submitted_manually" ? (
+                  isReviewRequested(application) ? (
+                    <div className="mt-4">
+                      <Note tone="info" title="Revisione finale richiesta">
+                        In attesa del riscontro di un revisore. Aggiorna lo stato quando arriva.
+                      </Note>
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        className={buttonClass({ variant: "secondary" })}
+                        onClick={() => void askForReview(application)}
+                        disabled={reviewPending === application.id}
+                      >
+                        {reviewPending === application.id
+                          ? "Invio la richiesta…"
+                          : "Richiedi revisione finale"}
+                      </button>
+                      <span className="text-[12px] text-ink-soft">
+                        Un revisore controlla CV e lettera prima dell'invio.
+                      </span>
+                    </div>
+                  )
+                ) : null}
               </article>
             ))}
           </div>

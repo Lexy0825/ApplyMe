@@ -27,6 +27,8 @@ export function buttonClass(options: { variant?: Variant; size?: Size; className
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
+  /** Aggancio stabile per i test end-to-end. */
+  "data-testid"?: string;
 }
 
 export function Button({ variant = "primary", size = "md", className, type = "button", ...rest }: ButtonProps) {

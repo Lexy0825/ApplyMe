@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { buttonClass } from "../components/Button";
 import { LegalPage } from "../components/LegalPage";
+import { WaitlistForm } from "../components/WaitlistForm";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { BILLING_ENABLED } from "../lib/flags";
@@ -229,6 +230,8 @@ export default function Prezzi() {
           <li key={point}>{point}</li>
         ))}
       </ul>
+
+      <WaitlistForm />
 
       <h2>Aziende</h2>
       <p>

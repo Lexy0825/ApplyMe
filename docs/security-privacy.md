@@ -107,3 +107,21 @@ caso la registrazione risponde 429, oppure in sviluppo usa il fallback admin
 Non sono stati eseguiti test con due account distinti per verificare l'isolamento
 RLS, né un test di sicurezza del PDF Agent. Le policy RLS restano controllate per
 sintassi e coerenza.
+
+## Fornitori e conservazione
+
+| Fornitore | Dati | Note |
+| --- | --- | --- |
+| Supabase | profilo, CV, candidature, eventi d'uso, waitlist | Postgres con RLS per tabella; Storage privato per i PDF; Auth per le sessioni |
+| Groq | testo del CV e descrizione dell'annuncio durante la generazione | nessuna conservazione lato ApplyMe; il fornitore non riceve email dell'utente nei prompt |
+| SMTP di piattaforma | PDF e testo della lettera, email del destinatario | Reply-To = indirizzo confermato dell'utente, Sender = dominio ApplyMe |
+| Hosting (container) | log applicativi | solo metriche e codici, nessun contenuto del CV |
+
+Retention: le righe di `usage_events` servono al conteggio delle quote e si
+possono aggregare dopo 13 mesi; `user_feedback` e `application_events` seguono
+la vita dell'account; i PDF in `cv-uploads` vengono cancellati con la
+cancellazione account (`POST /v1/privacy/purge`), che rimuove **tutto** il
+prefisso `{user_id}/` e verifica l'esito prima di eliminare l'utente Auth. Backup:
+snapshot giornalieri del database Supabase e nessun backup separato del bucket
+(il contenuto è rigenerabile dai CV caricati). `scripts/sweep_orphan_storage.py`
+trova oggetti rimasti senza utente Auth.

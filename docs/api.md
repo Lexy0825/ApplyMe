@@ -224,3 +224,47 @@ dalla fonte. Le stime restano consultabili dagli endpoint dedicati
 `GET /v1/estimates` e `GET /v1/jobs/{id}/estimate`, con provenienza, confidenza e
 scadenza. Metodo, scaglioni di confronto e limiti sono descritti in
 [data-model.md](data-model.md#metodo).
+
+## Quote d'uso (beta)
+
+`GET /v1/usage` (alias `GET /api/usage`) restituisce i contatori del piano beta:
+
+```json
+{"plan": "beta", "period": {"month": "2026-11", "resets_at": "2026-12-01T00:00:00Z"},
+ "items": [{"kind": "tailoring", "used": 3, "limit": 20, "daily_used": 1, "daily_limit": 10}]}
+```
+
+`kind` ∈ `profile`, `search`, `tailoring`, `letter`, `send`. Il controllo è
+server-side, prima del passo costoso; un retry con la stessa `Idempotency-Key`
+non consuma due volte. A limite raggiunto:
+
+```json
+{"error": {"code": "quota_exceeded",
+           "details": {"kind": "tailoring", "limit": 20, "used": 20, "resets_at": "..."}}}
+```
+
+Se il database non risponde alla verifica, la rotta risponde `503
+quota_unavailable` (fail-closed) invece di lavorare senza contatore.
+
+## Invio candidatura
+
+`POST /v1/applications/send` accetta anche `subject` (max 150),
+`note` (max 1000) e `confirm_recipient_mismatch` (bool). Se il dominio del
+destinatario non è quello dell'annuncio la risposta è `422
+recipient_domain_mismatch` finché il client non invia
+`confirm_recipient_mismatch: true`. `GET /api/jobs/{id}/contact` restituisce
+`email_details`: per ogni email trovata, `domain_matches_job` dice se appartiene
+al dominio dell'annuncio.
+
+## Lista d'attesa
+
+`POST /v1/waitlist` (pubblico) con `{"email", "consent": true, "terms_version"}`
+risponde `204`. `consent: false` o un'email non valida sono `422`; il rate limit
+è per IP (10/ora) e per email (3/giorno). La tabella conserva solo email,
+consenso, versione dei termini e timestamp.
+
+## Errori LLM
+
+`429 llm_rate_limited` (con `Retry-After`, ritentabile) quando il fornitore è
+saturo, `422 llm_input_too_large` quando il prompt supera la finestra di
+contesto. Il messaggio del fornitore non viene mai esposto.

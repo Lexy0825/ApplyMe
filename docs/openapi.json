@@ -191,6 +191,25 @@
         }
       }
     },
+    "/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke the current Supabase session",
+        "operationId": "logout_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -1998,6 +2017,68 @@
         }
       }
     },
+    "/v1/cv/versions/{version_id}/render": {
+      "post": {
+        "tags": [
+          "cv"
+        ],
+        "summary": "Render a CV version to PDF through the PDF Agent",
+        "description": "Rende una versione del CV in PDF: sempre un documento nuovo, mai un sovrascrittura.",
+        "operationId": "render_version_v1_cv_versions__version_id__render_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "template",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "classic",
+                "modern",
+                "compact"
+              ],
+              "type": "string",
+              "default": "modern",
+              "title": "Template"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/tailorings": {
       "post": {
         "tags": [
@@ -2674,6 +2755,64 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/v1/applications/{application_id}/request-review": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Ask for a final review of an application before sending it",
+        "description": "Notifica (email se SMTP c'e', sempre in-app) la richiesta di revisione.\n\nRipetere la richiesta non duplica l'evento e non rimanda la mail: la\nseconda chiamata risponde ``already_requested`` con lo stato corrente.",
+        "operationId": "request_review_v1_applications__application_id__request_review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationReviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/applications": {
@@ -3469,7 +3608,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/v1/privacy/export": {
@@ -3544,6 +3688,112 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/v1/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Send a problem report or a suggestion",
+        "operationId": "create_feedback_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Current usage and monthly/daily limits",
+        "operationId": "get_usage_v1_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/waitlist": {
+      "post": {
+        "tags": [
+          "waitlist"
+        ],
+        "summary": "Join the beta waitlist",
+        "operationId": "join_waitlist_v1_waitlist_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitlistIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/searches": {
@@ -3993,6 +4243,84 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Compat Job Api Jobs  Job Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usage": {
+      "get": {
+        "tags": [
+          "frontend-compat"
+        ],
+        "summary": "Usage and limits in the frontend's view model",
+        "operationId": "compat_usage_api_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Compat Usage Api Usage Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/contact": {
+      "get": {
+        "tags": [
+          "frontend-compat"
+        ],
+        "summary": "Recipient email or apply link for a job",
+        "description": "Legge la pagina originale e ne estrae email o link di candidatura.\n\nOgni indirizzo dice anche se appartiene al dominio dell'annuncio: la UI\nchiede conferma solo quando non lo è.",
+        "operationId": "compat_job_contact_api_jobs__job_id__contact_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Compat Job Contact Api Jobs  Job Id  Contact Get"
                 }
               }
             }
@@ -4561,6 +4889,34 @@
             ],
             "title": "Applied At"
           },
+          "review_status": {
+            "type": "string",
+            "title": "Review Status",
+            "default": "not_requested"
+          },
+          "review_requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Requested At"
+          },
+          "reviewer_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Email"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -4601,6 +4957,60 @@
         ],
         "title": "ApplicationOut"
       },
+      "ApplicationReviewOut": {
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/ApplicationOut"
+          },
+          "email_sent": {
+            "type": "boolean",
+            "title": "Email Sent"
+          },
+          "email_code": {
+            "type": "string",
+            "title": "Email Code",
+            "description": "sent | email_not_configured | already_requested"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application",
+          "email_sent",
+          "email_code"
+        ],
+        "title": "ApplicationReviewOut"
+      },
+      "ApplicationReviewRequest": {
+        "properties": {
+          "reviewer_email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Email"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "ApplicationReviewRequest",
+        "description": "Ask a reviewer to check the application before it is sent."
+      },
       "ApplicationSendRequest": {
         "properties": {
           "job_id": {
@@ -4631,7 +5041,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 200
+                "maxLength": 150
               },
               {
                 "type": "null"
@@ -4643,13 +5053,24 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 2000
+                "maxLength": 1000
               },
               {
                 "type": "null"
               }
             ],
             "title": "Note"
+          },
+          "confirm_recipient_mismatch": {
+            "type": "boolean",
+            "title": "Confirm Recipient Mismatch",
+            "default": false
+          },
+          "template": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Template",
+            "default": "modern"
           }
         },
         "type": "object",
@@ -5606,6 +6027,92 @@
         ],
         "title": "FactSource"
       },
+      "FeedbackIn": {
+        "properties": {
+          "page": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Page"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "message"
+        ],
+        "title": "FeedbackIn"
+      },
+      "FeedbackOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at"
+        ],
+        "title": "FeedbackOut"
+      },
+      "FilterImpact": {
+        "properties": {
+          "considered": {
+            "type": "integer",
+            "title": "Considered",
+            "default": 0
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped",
+            "default": 0
+          },
+          "by_filter": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Filter"
+          },
+          "keyword_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeywordSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "FilterImpact",
+        "description": "Perché una ricerca può tornare vuota.\n\n``considered`` sono gli annunci restituiti dalle fonti prima dei filtri\npost-fetch, ``dropped`` quelli scartati, ``by_filter`` il conteggio per\ncriterio. ``keyword_suggestion`` c'è solo quando è la frase di ricerca a\nscartare tutto."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6006,6 +6513,25 @@
           "job_id"
         ],
         "title": "JobSnapshotOut"
+      },
+      "KeywordSuggestion": {
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "title": "Keyword"
+          },
+          "matches": {
+            "type": "integer",
+            "title": "Matches",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "keyword"
+        ],
+        "title": "KeywordSuggestion",
+        "description": "Una parola più ampia da provare quando la frase non trova nulla."
       },
       "LoginRequest": {
         "properties": {
@@ -6738,6 +7264,25 @@
         "title": "Provenance",
         "description": "Where a value comes from and how it was produced."
       },
+      "PurgeFailure": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "reason"
+        ],
+        "title": "PurgeFailure",
+        "description": "One phase that did not complete; retrying the purge is safe."
+      },
       "PurgeRequest": {
         "properties": {
           "confirm": {
@@ -6760,6 +7305,11 @@
       },
       "PurgeResponse": {
         "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "default": true
+          },
           "deleted": {
             "additionalProperties": {
               "type": "integer"
@@ -6767,14 +7317,30 @@
             "type": "object",
             "title": "Deleted"
           },
+          "storage_removed": {
+            "type": "integer",
+            "title": "Storage Removed",
+            "default": 0
+          },
+          "account_deleted": {
+            "type": "boolean",
+            "title": "Account Deleted",
+            "default": false
+          },
           "deleted_at": {
             "type": "string",
             "title": "Deleted At"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/PurgeFailure"
+            },
+            "type": "array",
+            "title": "Errors"
           }
         },
         "type": "object",
         "required": [
-          "deleted",
           "deleted_at"
         ],
         "title": "PurgeResponse"
@@ -7446,6 +8012,9 @@
             },
             "type": "array",
             "title": "Warnings"
+          },
+          "filter_impact": {
+            "$ref": "#/components/schemas/FilterImpact"
           }
         },
         "type": "object",
@@ -7521,6 +8090,17 @@
           "cookie_consent": {
             "type": "boolean",
             "title": "Cookie Consent"
+          },
+          "terms_accepted": {
+            "type": "boolean",
+            "title": "Terms Accepted",
+            "default": false
+          },
+          "terms_version": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Terms Version",
+            "default": ""
           },
           "captcha_token": {
             "type": "string",
@@ -7958,6 +8538,82 @@
         ],
         "title": "TailoringOut"
       },
+      "UsageItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "daily_used": {
+            "type": "integer",
+            "title": "Daily Used"
+          },
+          "daily_limit": {
+            "type": "integer",
+            "title": "Daily Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "used",
+          "limit",
+          "daily_used",
+          "daily_limit"
+        ],
+        "title": "UsageItem"
+      },
+      "UsageOut": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "period": {
+            "$ref": "#/components/schemas/UsagePeriod"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "period",
+          "items"
+        ],
+        "title": "UsageOut"
+      },
+      "UsagePeriod": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "resets_at": {
+            "type": "string",
+            "title": "Resets At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "resets_at"
+        ],
+        "title": "UsagePeriod"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -7997,6 +8653,33 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitlistIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 5,
+            "title": "Email"
+          },
+          "consent": {
+            "type": "boolean",
+            "title": "Consent"
+          },
+          "terms_version": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Terms Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "consent",
+          "terms_version"
+        ],
+        "title": "WaitlistIn"
       }
     },
     "securitySchemes": {

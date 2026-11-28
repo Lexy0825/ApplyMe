@@ -4,11 +4,14 @@ import { Link, useParams } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button, buttonClass } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
+import { FeedbackButton } from "../components/FeedbackButton";
 import { Note } from "../components/Note";
+import { RateLimitNote } from "../components/RateLimitNote";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonBlock } from "../components/Skeleton";
 import { api } from "../lib/api";
 import { useAppState } from "../lib/appState";
+import { describeFailure } from "../lib/errors";
 import useAsync from "../lib/useAsync";
 import type { LetterView } from "../types";
 
@@ -59,7 +62,7 @@ export default function Lettera() {
     try {
       return await action();
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : failure);
+      setActionError(describeFailure(cause, failure));
       return undefined;
     }
   }
@@ -94,7 +97,7 @@ export default function Lettera() {
   }, [letter]);
 
   useEffect(() => {
-    const first = contact?.emails[0];
+    const first = contact?.emails[0]?.address;
     if (!first) return;
     setRecipient((current) => (current.trim() ? current : first));
   }, [contact]);
@@ -250,6 +253,14 @@ export default function Lettera() {
         }
       />
 
+      <div className="mb-5">
+        <Note tone="info" title="Generata con AI: rileggila tutta prima di approvare">
+          Il modello scrive a partire dal CV approvato e dall&apos;annuncio, ma può sbagliare
+          nomi, ruoli o tono. Correggi il testo: solo dopo la tua approvazione può essere
+          allegato a un invio.
+        </Note>
+      </div>
+
       {letter.warnings && letter.warnings.length > 0 ? (
         <div className="mb-5">
           <Note title="Avvisi sulla lettera">{letter.warnings.join(" ")}</Note>
@@ -257,7 +268,8 @@ export default function Lettera() {
       ) : null}
 
       {actionError ? (
-        <div className="mb-5">
+        <div className="mb-5 space-y-3">
+          <RateLimitNote message={actionError} />
           <Note tone="error" title="Operazione non riuscita">
             {actionError}
           </Note>
@@ -364,6 +376,14 @@ export default function Lettera() {
             La generazione automatica userà il CV approvato e i requisiti dell'annuncio. Il testo
             resta sempre modificabile.
           </p>
+          <div className="mt-2">
+            <FeedbackButton
+              page={`/lettera/${jobId}`}
+              jobId={jobId}
+              compact
+              label="Questa lettera è sbagliata"
+            />
+          </div>
         </div>
 
         <div>
@@ -416,17 +436,17 @@ export default function Lettera() {
             {contact && contact.emails.length > 0 ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-soft">
                 <span>{contact.notice}</span>
-                {contact.emails.map((email) => (
+                {contact.emails.map(({ address }) => (
                   <button
-                    key={email}
+                    key={address}
                     type="button"
                     onClick={() => {
-                      setRecipient(email);
+                      setRecipient(address);
                       setSent(false);
                     }}
                     className="rounded-full border border-rule-strong px-2.5 py-1 font-medium text-ink transition hover:border-pop hover:text-pop"
                   >
-                    {email}
+                    {address}
                   </button>
                 ))}
               </div>

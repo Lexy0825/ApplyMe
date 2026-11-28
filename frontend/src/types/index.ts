@@ -220,8 +220,14 @@ export interface Application {
   events: ApplicationEvent[];
 }
 
+export interface JobContactEmail {
+  address: string;
+  /** true se il dominio dell'email coincide con quello dell'annuncio. */
+  domainMatches: boolean | null;
+}
+
 export interface JobContact {
-  emails: string[];
+  emails: JobContactEmail[];
   applyUrl: string | null;
   method: "email" | "form" | "unknown";
   source: "mailto" | "text" | "ats-link" | "none";

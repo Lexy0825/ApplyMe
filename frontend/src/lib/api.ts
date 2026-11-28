@@ -24,6 +24,7 @@ import {
   type BackendLetter,
   type BackendSearchResultSet,
 } from "./backend";
+import type { UsageResponse } from "./usage";
 
 /**
  * Profilo, ricerca, CV, tailoring e lettera parlano con il backend.
@@ -42,11 +43,21 @@ const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
 /** Errore HTTP del backend, distinto dagli errori di rete/parsing. */
 export class ApiHttpError extends Error {
   readonly status: number;
+  /** Codice stabile del backend (`quota_exceeded`, `purge_incomplete`, ...). */
+  readonly code: string | undefined;
+  readonly details: Record<string, unknown> | undefined;
 
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = "ApiHttpError";
     this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 
@@ -63,7 +74,51 @@ export class ApiAuthError extends ApiHttpError {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
+/** Testi stabili per i codici d'errore che la UI deve spiegare. */
+const ERROR_MESSAGES: Record<string, string> = {
+  quota_exceeded:
+    "Hai raggiunto il limite previsto dalla beta gratuita per questa operazione.",
+  llm_rate_limited:
+    "Il fornitore del modello è momentaneamente saturo. Riprova tra qualche secondo.",
+  llm_input_too_large:
+    "Il testo inviato è troppo lungo per il modello: accorcia l'annuncio o il CV e riprova.",
+  recipient_domain_mismatch:
+    "L'indirizzo non appartiene al dominio dell'annuncio: controllalo e conferma di averlo verificato.",
+  email_not_configured:
+    "L'invio email non è configurato su questo ambiente, quindi la candidatura non è partita.",
+  purge_incomplete:
+    "La cancellazione non è stata completata: i dati restano nel tuo account e puoi riprovare.",
+  quota_unavailable:
+    "Non riesco a verificare le quote d'uso in questo momento. Riprova tra poco.",
+};
+
+interface ParsedError {
+  message: string;
+  code?: string;
+  details?: Record<string, unknown>;
+}
+
+async function describeError(response: Response): Promise<ParsedError> {
+  try {
+    const body = (await response.json()) as {
+      detail?: unknown;
+      error?: { message?: string; code?: string; details?: Record<string, unknown> };
+    };
+    const code = body.error?.code;
+    const known = code ? ERROR_MESSAGES[code] : undefined;
+    const detail = typeof body.detail === "string" ? body.detail : body.error?.message;
+    return {
+      message: known ?? detail ?? "Il servizio non è al momento disponibile. Riprova tra poco.",
+      code,
+      details: body.error?.details,
+    };
+  } catch {
+    // Il proxy restituisce HTML quando il backend è spento.
+    return { message: "Il servizio non è al momento disponibile. Riprova tra poco." };
+  }
+}
+
+async function call(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body) headers.set("Content-Type", "application/json");
@@ -80,20 +135,29 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 8000
     throw new ApiAuthError(response.status);
   }
   if (!response.ok) {
-    throw new ApiHttpError(response.status, await describeError(response));
+    const parsed = await describeError(response);
+    throw new ApiHttpError(response.status, parsed.message, parsed.code, parsed.details);
   }
+  return response;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
+  const response = await call(path, init, timeoutMs);
   return (await response.json()) as T;
 }
 
-async function describeError(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { detail?: string; error?: { message?: string } };
-    if (body.detail) return body.detail;
-    if (body.error?.message) return body.error.message;
-  } catch {
-    // Il proxy restituisce HTML quando il backend è spento.
-  }
-  return "Il servizio non è al momento disponibile. Riprova tra poco.";
+async function requestVoid(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<void> {
+  await call(path, init, timeoutMs);
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 async function downloadPdf(path: string, filename: string, query = ""): Promise<void> {
@@ -108,7 +172,8 @@ async function downloadPdf(path: string, filename: string, query = ""): Promise<
     throw new ApiAuthError(response.status);
   }
   if (!response.ok) {
-    throw new ApiHttpError(response.status, await describeError(response));
+    const parsed = await describeError(response);
+    throw new ApiHttpError(response.status, parsed.message, parsed.code, parsed.details);
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
@@ -340,6 +405,57 @@ function serializeSearchFilters(filters: SearchFilters): Record<string, unknown>
   };
 }
 
+interface BackendContactEmail {
+  email?: string;
+  address?: string;
+  domain_matches_job?: boolean | null;
+}
+
+interface BackendContact {
+  emails?: (string | BackendContactEmail)[] | null;
+  email_details?: BackendContactEmail[] | null;
+  apply_url?: string | null;
+  applyUrl?: string | null;
+  method?: string | null;
+  source?: string | null;
+  source_url?: string | null;
+  sourceUrl?: string | null;
+  notice?: string | null;
+}
+
+/**
+ * Il contatto arriva in due forme: `emails: ["a@b"]` (vecchia) oppure
+ * `email_details: [{email, domain_matches_job}]`. Accettiamo entrambe e
+ * teniamo il flag sul dominio, che serve ad avvisare prima dell'invio.
+ */
+function mapContact(raw: BackendContact): JobContact {
+  const details = Array.isArray(raw.email_details) ? raw.email_details : [];
+  const plain = Array.isArray(raw.emails) ? raw.emails : [];
+  const emails = (details.length > 0 ? details : plain)
+    .map((entry) => {
+      const candidate = typeof entry === "string" ? { email: entry } : entry;
+      const address = (candidate.email ?? candidate.address ?? "").trim();
+      if (!address) return null;
+      return {
+        address,
+        domainMatches:
+          typeof candidate.domain_matches_job === "boolean"
+            ? candidate.domain_matches_job
+            : null,
+      };
+    })
+    .filter((entry): entry is JobContact["emails"][number] => entry !== null);
+
+  return {
+    emails,
+    applyUrl: raw.apply_url ?? raw.applyUrl ?? null,
+    method: (raw.method as JobContact["method"]) ?? "unknown",
+    source: (raw.source as JobContact["source"]) ?? "none",
+    sourceUrl: raw.source_url ?? raw.sourceUrl ?? null,
+    notice: raw.notice ?? "",
+  };
+}
+
 export const api = {
   uploadAndParseCv,
   extractProfileFromVersion,
@@ -374,6 +490,20 @@ export const api = {
       method: "POST",
     });
     return mapSearchFiltersProposal(row);
+  },
+
+  /**
+   * Solo le fonti che possono davvero girare: le `fixture_only` e le
+   * `disabled` restano fuori dalla UI utente.
+   */
+  async listLiveSources(): Promise<JobSource[]> {
+    const rows = await request<
+      { id: string; status?: string | null; enabled?: boolean }[]
+    >("/v1/sources");
+    return rows
+      .filter((row) => row.status === "live" && row.enabled !== false)
+      .map((row) => SOURCE_LABELS[String(row.id).toLowerCase()])
+      .filter((name): name is JobSource => Boolean(name));
   },
 
   async listJobs(filters: SearchFilters): Promise<ApiResult<Job[]>> {
@@ -568,6 +698,27 @@ export const api = {
     return mapLetter(row);
   },
 
+  /** Quote d'uso della beta: profilo, ricerche, adattamenti, lettere, invii. */
+  async getUsage(): Promise<UsageResponse> {
+    return request<UsageResponse>("/v1/usage");
+  },
+
+  /** Iscrizione facoltativa alla lista d'attesa (204, nessun corpo). */
+  async joinWaitlist(payload: {
+    email: string;
+    consent: boolean;
+    termsVersion: string;
+  }): Promise<void> {
+    await requestVoid("/v1/waitlist", {
+      method: "POST",
+      body: JSON.stringify({
+        email: payload.email,
+        consent: payload.consent,
+        terms_version: payload.termsVersion,
+      }),
+    });
+  },
+
   async sendApplication(payload: {
     jobId: string;
     cvVersionId: string;
@@ -576,6 +727,7 @@ export const api = {
     subject?: string;
     note?: string;
     template?: "modern" | "classic";
+    confirmRecipientMismatch?: boolean;
   }): Promise<{ id: string; status: string }> {
     return request<{ id: string; status: string }>(
       "/v1/applications/send",
@@ -586,9 +738,10 @@ export const api = {
           cv_version_id: payload.cvVersionId,
           cover_letter_id: payload.letterId,
           to_email: payload.toEmail,
-          subject: payload.subject,
-          note: payload.note,
+          subject: payload.subject || undefined,
+          note: payload.note || undefined,
           template: payload.template ?? "modern",
+          confirm_recipient_mismatch: payload.confirmRecipientMismatch ?? false,
         }),
       },
       120000,
@@ -599,11 +752,12 @@ export const api = {
     // Best-effort: se la pagina dell'annuncio non è leggibile l'utente scrive
     // l'indirizzo a mano, quindi un errore qui non deve bloccare la lettera.
     try {
-      return await request<JobContact>(
+      const raw = await request<BackendContact>(
         `/api/jobs/${encodeURIComponent(jobId)}/contact`,
         {},
         20000,
       );
+      return mapContact(raw);
     } catch (cause) {
       rethrowAuth(cause);
       return {
@@ -626,6 +780,52 @@ export const api = {
       if (isNotFound(cause)) return { data: null, source: "api" };
       throw cause;
     }
+  },
+
+  /** Segnalazione in-app: testo, pagina e (se c'è) l'id dell'annuncio. */
+  async sendFeedback(payload: {
+    page: string;
+    jobId?: string;
+    message: string;
+  }): Promise<{ id: string }> {
+    return request<{ id: string }>("/v1/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        page: payload.page,
+        job_id: payload.jobId ?? null,
+        message: payload.message,
+      }),
+    });
+  },
+
+  /** Scarica l'export JSON dei dati dell'utente. */
+  async exportMyData(): Promise<void> {
+    const token = await getAccessToken();
+    const response = await fetch(`${API_BASE}/v1/privacy/export`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      signal: AbortSignal.timeout(60000),
+    });
+    if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) clearSession();
+      throw new ApiAuthError(response.status);
+    }
+    if (!response.ok) {
+      const parsed = await describeError(response);
+      throw new ApiHttpError(response.status, parsed.message, parsed.code, parsed.details);
+    }
+    const blob = await response.blob();
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadBlob(blob, `applyme-dati-${stamp}.json`);
+  },
+
+  /** Elimina account e dati; dopo la chiamata la sessione non è più valida. */
+  async purgeAccount(): Promise<{ accountDeleted: boolean }> {
+    const row = await request<{ account_deleted?: boolean }>("/v1/privacy/purge", {
+      method: "POST",
+      body: JSON.stringify({ confirm: true, keep_account: false }),
+      // Il purge deve poter completare anche quando il backend è lento.
+    }, 60000);
+    return { accountDeleted: Boolean(row.account_deleted) };
   },
 
   async listApplications(): Promise<Application[]> {

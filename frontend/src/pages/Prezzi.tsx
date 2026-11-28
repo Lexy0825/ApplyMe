@@ -1,322 +1,240 @@
-import { Check, Minus } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Badge } from "../components/Badge";
 import { buttonClass } from "../components/Button";
 import { LegalPage } from "../components/LegalPage";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { BILLING_ENABLED } from "../lib/flags";
+import { LEGAL_UPDATED } from "../lib/legal";
+import {
+  USAGE_KINDS,
+  USAGE_LABELS,
+  findUsage,
+  formatResetDate,
+  usageNoun,
+  type UsageResponse,
+} from "../lib/usage";
+import useAsync from "../lib/useAsync";
 
-const plans = [
-  {
-    id: "free",
-    name: "Free",
-    price: "0 €",
-    cadence: "per sempre",
-    pitch: "Per capire se il metodo funziona su di te.",
-    cta: "Crea l'account",
-    to: "/iscriviti",
-    highlight: false,
-    points: [
-      "1 CV importato dal PDF",
-      "2 adattamenti al mese",
-      "1 lettera al mese",
-      "Diff delle modifiche spiegato",
-      "10 candidature tracciate",
-    ],
-  },
-  {
-    id: "pass",
-    name: "Pass 30 giorni",
-    price: "7,90 €",
-    cadence: "una volta, IVA inclusa",
-    pitch: "La ricerca dura poche settimane: paghi quelle.",
-    cta: "Attiva il Pass",
-    to: "/iscriviti",
-    highlight: true,
-    points: [
-      "25 adattamenti del CV",
-      "10 lettere di presentazione",
-      "Esportazione PDF illimitata",
-      "Candidature tracciate illimitate",
-      "Avviso settimanale sui nuovi annunci",
-      "Non si rinnova: nessuna disdetta",
-    ],
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    price: "14,90 €",
-    cadence: "al mese, IVA inclusa",
-    pitch: "Per chi cerca mentre lavora, per mesi.",
-    cta: "Attiva Pro",
-    to: "/iscriviti",
-    highlight: false,
-    points: [
-      "100 adattamenti al mese (fair use)",
-      "Lettere illimitate",
-      "Versioni CV illimitate",
-      "Avviso giornaliero sui nuovi annunci",
-      "10 ricerche salvate",
-      "Supporto prioritario entro 24h",
-    ],
-  },
-  {
-    id: "annual",
-    name: "Pro annuale",
-    price: "69 €",
-    cadence: "all'anno, IVA inclusa",
-    pitch: "Due mesi gratis rispetto al mensile.",
-    cta: "Attiva l'annuale",
-    to: "/iscriviti",
-    highlight: false,
-    points: [
-      "Tutto ciò che include Pro",
-      "5,75 € al mese di equivalente",
-      "Rinnovo annuale, disdetta in 2 click",
-      "Prezzo bloccato per 12 mesi",
-    ],
-  },
+/** Cosa fa davvero la beta, senza promesse su cose che non esistono. */
+const included = [
+  "Import del CV dal PDF, con la provenienza di ogni dato estratto",
+  "Ricerca annunci dalle fonti pubbliche e punteggio di affinità spiegato",
+  "Adattamento del CV con diff: accetti o rifiuti ogni singola modifica",
+  "Lettera di presentazione modificabile e PDF di CV e lettera",
+  "Invio della candidatura solo con un tuo comando esplicito",
+  "Esportazione e cancellazione completa dei dati dalle impostazioni",
 ];
 
-const oneOff = {
-  name: "Pacchetto singolo",
-  price: "2,90 €",
-  detail: "una tantum, IVA inclusa · valido 14 giorni",
-  copy:
-    "Un annuncio, una candidatura: adattamento del CV, lettera e PDF. Per chi vuole provare il risultato senza abbonarsi.",
-};
-
-interface Row {
-  label: string;
-  values: (string | boolean)[];
-}
-
-const rows: Row[] = [
-  { label: "CV importati dal PDF", values: ["1", "illimitati", "illimitati", "illimitati"] },
-  { label: "Versioni del CV salvate", values: ["1", "10", "illimitate", "illimitate"] },
-  { label: "Adattamenti del CV", values: ["2 / mese", "25 totali", "100 / mese", "100 / mese"] },
-  { label: "Lettere di presentazione", values: ["1 / mese", "10 totali", "illimitate", "illimitate"] },
-  { label: "Esportazione PDF", values: [false, true, true, true] },
-  { label: "Diff con accetta/rifiuta per modifica", values: [true, true, true, true] },
-  { label: "Annunci per ricerca", values: ["20", "40", "40", "40"] },
-  { label: "Ricerche salvate", values: ["1", "3", "10", "10"] },
-  { label: "Avvisi sui nuovi annunci", values: [false, "settimanale", "giornaliero", "giornaliero"] },
-  { label: "Candidature tracciate", values: ["10", "illimitate", "illimitate", "illimitate"] },
-  { label: "Stima salariale separata dal dato dichiarato", values: [true, true, true, true] },
-  { label: "Esportazione e cancellazione dati (GDPR)", values: [true, true, true, true] },
-  { label: "Supporto", values: ["community", "email 48h", "email 24h prioritaria", "email 24h prioritaria"] },
+/** Anteprima: nessun prezzo, nessuna data, nessuna promessa. */
+const proPreview = [
+  "Più operazioni al mese rispetto alla beta",
+  "Nessuna funzione che oggi manca alla beta viene promessa qui",
 ];
 
 const faqs = [
   {
-    q: "I prezzi includono l'IVA?",
-    a: "Sì. Tutti i prezzi per le persone fisiche sono comprensivi di IVA al 22%. Per le aziende i prezzi del portale business sono al netto di IVA, con fattura elettronica.",
+    q: "Quanto costa ApplyMe adesso?",
+    a: "Niente. Durante la beta il servizio è gratuito e non chiediamo una carta di credito. Non ci sono abbonamenti attivi, quindi non c'è nulla da disdire.",
   },
   {
-    q: "Il Pass si rinnova da solo?",
-    a: "No. Il Pass copre 30 giorni e poi scade: non c'è rinnovo automatico né disdetta da ricordare. Se ti serve ancora lo riattivi quando vuoi.",
+    q: "Ci sono limiti di utilizzo?",
+    a: "Sì: la beta ha un tetto mensile per profilo importato, ricerca, adattamento del CV, lettera e invio, più un tetto giornaliero sugli ultimi tre. Servono a tenere il servizio sostenibile e a evitare abusi automatici. I numeri esatti sono in Impostazioni → Utilizzo, insieme alla data in cui il contatore si azzera.",
   },
   {
-    q: "Come disdico Pro?",
-    a: "Dalle impostazioni dell'account, in due click, oppure scrivendo all'assistenza. La disdetta ha effetto dalla scadenza del periodo già pagato, senza penali.",
+    q: "Esiste un piano a pagamento?",
+    a: "Non ancora. Stiamo lavorando a un piano Pro, ma non ha un prezzo, non si può acquistare e non è prenotabile. Quando esisterà lo scriveremo in questa pagina con prezzo, condizioni e diritto di recesso.",
   },
   {
-    q: "Posso chiedere il rimborso?",
-    a: "Da consumatore hai 14 giorni di recesso. Se hai già usato il servizio ti rimborsiamo al netto della parte erogata secondo l'art. 57 del Codice del Consumo.",
+    q: "Cosa succede quando raggiungo un limite?",
+    a: "Il pulsante dell'operazione si disattiva e ti diciamo quando il contatore riparte. Il lavoro già fatto (CV, versioni, lettere, candidature) resta nel tuo account: il limite blocca le operazioni nuove, non cancella niente.",
   },
   {
-    q: "Cosa succede ai miei dati se smetto di pagare?",
-    a: "CV, versioni e lettere restano nel tuo account: il piano gratuito limita quante operazioni nuove puoi fare, non cancella quello che hai già. Puoi esportare o cancellare tutto quando vuoi.",
+    q: "Posso creare più account per avere più utilizzi?",
+    a: "No. I limiti sono per persona: aprire account multipli per aggirarli è vietato dai termini di servizio e possiamo sospendere gli account coinvolti.",
   },
   {
-    q: "Posso usarlo per candidarmi a decine di annunci al giorno?",
-    a: "No, e non è il prodotto. ApplyMe serve a fare poche candidature fatte bene, con un CV coerente con l'annuncio. Il fair use di 100 adattamenti al mese è ampiamente sopra una ricerca seria.",
+    q: "Cosa succede ai miei dati se smetto di usare ApplyMe?",
+    a: "Restano tuoi. Puoi scaricarli in JSON o cancellare account e dati dalle impostazioni, senza scrivere all'assistenza. La cancellazione elimina anche i PDF caricati.",
   },
   {
-    q: "Perché costa così poco?",
-    a: "Perché il costo di calcolo di un adattamento è di pochi centesimi: non ho motivo di farlo pagare 40 €. I prezzi che vedi sono di lancio per i primi 100 account e restano bloccati per chi si iscrive ora. Il servizio che si paga di più è il mio tempo, non il software: se vuoi che segua io ogni candidatura la chiamata è gratuita e ne parliamo.",
+    q: "I testi sono generati dall'AI: posso fidarmi?",
+    a: "Sono proposte: il modello può sbagliare nomi, ruoli o tono. Nessuna modifica entra nel CV senza la tua approvazione e nessuna email parte senza il tuo comando. Rileggi sempre prima di inviare: vedi Trasparenza AI.",
   },
   {
-    q: "Chi genera i testi: posso fidarmi?",
-    a: "I testi sono proposti da un modello linguistico e vanno riletti: nessuna modifica entra nel CV senza la tua approvazione e nessuna candidatura parte senza il tuo comando. Vedi Trasparenza AI.",
+    q: "Ci sono rimborsi?",
+    a: "Non ci sono pagamenti, quindi non c'è nulla da rimborsare. Se in futuro attiveremo un piano a pagamento, il diritto di recesso di 14 giorni per i consumatori sarà descritto nei termini e applicato.",
+  },
+  {
+    q: "Come segnalo un problema o un prezzo poco chiaro?",
+    a: "Dal pulsante «Segnala un problema» in fondo alle pagine dell'app: arriva a noi con la pagina di provenienza. Le risposte non sono automatiche, ma le leggiamo.",
   },
 ];
 
-function Cell({ value }: { value: string | boolean }) {
-  if (value === true) {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-verified">
-        <Check size={16} aria-hidden />
-        <span className="sr-only">incluso</span>
-      </span>
-    );
-  }
-  if (value === false) {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-ink-soft/50">
-        <Minus size={16} aria-hidden />
-        <span className="sr-only">non incluso</span>
-      </span>
-    );
-  }
-  return <span className="text-ink">{value}</span>;
-}
-
 export default function Prezzi() {
+  const { user } = useAuth();
+  const { data: usage } = useAsync<UsageResponse | null>("usage:pricing", async () => {
+    if (!user) return null;
+    try {
+      return await api.getUsage();
+    } catch {
+      // La pagina prezzi resta leggibile anche senza backend: testo generico.
+      return null;
+    }
+  });
+
+  const resetsAt = usage?.period.resets_at ?? "";
+  const resetLabel = formatResetDate(resetsAt);
+
   return (
     <LegalPage
       title="Prezzi"
-      updated="18 novembre 2026"
+      updated={LEGAL_UPDATED}
       intro={
         <>
-          Paghi il tempo che serve alla ricerca, non un abbonamento infinito. Tutto ciò che
-          vedi include il diff delle modifiche, la provenienza di ogni dato e i tuoi diritti
-          sui dati: non sono optional a pagamento.
+          ApplyMe è in beta e in questa fase è gratuito. Questa pagina dice cosa puoi fare
+          oggi, quali limiti ci sono e cosa non esiste ancora: nessun prezzo inventato e
+          nessuna promessa su funzioni future.
         </>
       }
     >
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {plans.map((plan) => (
-          <article
-            key={plan.id}
-            className={
-              plan.highlight
-                ? "flex flex-col rounded-2xl border-2 border-ink bg-ink p-5 text-paper"
-                : "flex flex-col rounded-2xl border border-rule bg-surface p-5"
-            }
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2
-                className={
-                  plan.highlight
-                    ? "!mt-0 !text-[13px] !font-semibold uppercase !tracking-[0.18em] !text-paper/70"
-                    : "!mt-0 !text-[13px] !font-semibold uppercase !tracking-[0.18em] !text-ink-soft"
-                }
-              >
-                {plan.name}
-              </h2>
-              {plan.highlight ? (
-                <span className="rounded-full bg-marker px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ink">
-                  consigliato
-                </span>
-              ) : null}
-            </div>
-            <p
-              className={
-                plan.highlight
-                  ? "mt-4 font-serif text-[34px] font-semibold leading-none tracking-[-0.03em] text-paper"
-                  : "mt-4 font-serif text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink"
-              }
-            >
-              {plan.price}
-            </p>
-            <p className={plan.highlight ? "mt-1 text-[12px] text-paper/60" : "mt-1 text-[12px] text-ink-soft"}>
-              {plan.cadence}
-            </p>
-            <p className={plan.highlight ? "mt-3 text-[13px] leading-snug text-paper/80" : "mt-3 text-[13px] leading-snug text-ink-soft"}>
-              {plan.pitch}
-            </p>
-            <ul className="mt-4 flex-1 space-y-2 text-[13px] leading-snug">
-              {plan.points.map((point) => (
-                <li key={point} className="flex gap-2">
-                  <Check
-                    size={15}
-                    aria-hidden
-                    className={plan.highlight ? "mt-0.5 shrink-0 text-marker" : "mt-0.5 shrink-0 text-verified"}
-                  />
-                  <span className={plan.highlight ? "text-paper/85" : "text-ink-soft"}>{point}</span>
-                </li>
-              ))}
-            </ul>
-            <Link
-              to={plan.to}
-              className={buttonClass({
-                variant: plan.highlight ? "inverse" : "primary",
-                className: "mt-5 h-11 w-full justify-center text-[14px]",
-              })}
-            >
-              {plan.cta}
-            </Link>
-          </article>
-        ))}
-      </section>
-
-      <section className="rounded-2xl border-2 border-pop bg-pop-soft p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-[56ch]">
-            <h2 className="!mt-0 !text-[15px] !font-semibold text-ink">
-              Chiamata gratuita di 20 minuti
+      <section className="grid gap-4 sm:grid-cols-2">
+        <article className="flex flex-col rounded-2xl border-2 border-ink bg-ink p-5 text-paper">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="!mt-0 !text-[13px] !font-semibold uppercase !tracking-[0.18em] !text-paper/70">
+              Beta gratuita
             </h2>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
-              Mandi il CV e un annuncio che ti interessa. In call ti mostro dal vivo cosa
-              cambierebbe ApplyMe su quel CV, riga per riga, con il motivo di ogni modifica. Se
-              il risultato non ti convince non spendi niente e non ti chiedo altro.
-            </p>
+            <Badge tone="marker">piano attuale</Badge>
           </div>
-          <a
-            href="mailto:demo@example.com?subject=Chiamata%20gratuita%20ApplyMe"
-            className={buttonClass({ className: "h-11 shrink-0 px-5 text-[14px]" })}
-          >
-            Prenota la call
-          </a>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-dashed border-rule-strong bg-paper p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="!mt-0 !text-[15px] !font-semibold text-ink">{oneOff.name}</h2>
-          <p className="font-serif text-[24px] font-semibold tracking-[-0.02em] text-ink">
-            {oneOff.price}
+          <p className="mt-4 font-serif text-[34px] font-semibold leading-none tracking-[-0.03em] text-paper">
+            0 €
           </p>
-        </div>
-        <p className="mt-1 text-[12px] text-ink-soft">{oneOff.detail}</p>
-        <p className="mt-2 max-w-[62ch] text-[13px] leading-relaxed text-ink-soft">{oneOff.copy}</p>
-        <Link
-          to="/iscriviti"
-          className={buttonClass({ variant: "secondary", className: "mt-4 h-10 px-4 text-[13px]" })}
-        >
-          Prova un pacchetto
-        </Link>
+          <p className="mt-1 text-[12px] text-paper/60">nessun pagamento, nessuna carta</p>
+          <p className="mt-3 text-[13px] leading-snug text-paper/80">
+            Tutte le funzioni disponibili oggi, con un tetto mensile per operazione.
+          </p>
+          <ul className="mt-4 flex-1 space-y-2 text-[13px] leading-snug">
+            {included.slice(0, 4).map((point) => (
+              <li key={point} className="flex gap-2">
+                <Check size={15} aria-hidden className="mt-0.5 shrink-0 text-marker" />
+                <span className="text-paper/85">{point}</span>
+              </li>
+            ))}
+          </ul>
+          <Link
+            to={user ? "/ricerca" : "/iscriviti"}
+            className={buttonClass({
+              variant: "inverse",
+              className: "mt-5 h-11 w-full justify-center text-[14px]",
+            })}
+          >
+            {user ? "Vai alla ricerca" : "Crea l'account"}
+          </Link>
+        </article>
+
+        <article className="flex flex-col rounded-2xl border border-dashed border-rule-strong bg-paper p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="!mt-0 !text-[13px] !font-semibold uppercase !tracking-[0.18em] !text-ink-soft">
+              Piano Pro in arrivo
+            </h2>
+            <Badge tone="neutral">anteprima</Badge>
+          </div>
+          <p className="mt-4 flex items-baseline gap-2 font-serif text-[30px] font-semibold leading-none tracking-[-0.03em] text-ink-soft">
+            <Clock size={22} aria-hidden />
+            Non disponibile
+          </p>
+          <p className="mt-1 text-[12px] text-ink-soft">
+            nessun prezzo definito · non acquistabile
+          </p>
+          <p className="mt-3 text-[13px] leading-snug text-ink-soft">
+            Stiamo valutando un piano a pagamento per chi cerca lavoro per molti mesi. Non
+            possiamo ancora dire quanto costerà né cosa includerà.
+          </p>
+          <ul className="mt-4 flex-1 space-y-2 text-[13px] leading-snug">
+            {proPreview.map((point) => (
+              <li key={point} className="flex gap-2">
+                <span aria-hidden className="mt-[7px] size-1.5 shrink-0 rounded-full bg-rule-strong" />
+                <span className="text-ink-soft">{point}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 text-[12px] leading-relaxed text-ink-soft">
+            Non c&apos;è una lista di attesa per il piano Pro: quando esisterà lo troverai qui,
+            con prezzo e condizioni prima di qualsiasi pagamento.
+          </p>
+        </article>
       </section>
 
-      <h2>Confronto completo</h2>
-      <div className="overflow-x-auto">
-        <table className="min-w-[640px]">
-          <thead>
-            <tr>
-              <th>Funzione</th>
-              <th>Free</th>
-              <th>Pass</th>
-              <th>Pro</th>
-              <th>Annuale</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.label}>
-                <td className="text-ink">{row.label}</td>
-                {row.values.map((value, index) => (
-                  <td key={`${row.label}-${index}`}>
-                    <Cell value={value} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {BILLING_ENABLED ? (
+        <section aria-labelledby="piani-pagamento" className="rounded-2xl border border-rule bg-surface p-5">
+          <h2 id="piani-pagamento" className="!mt-0 !text-[15px] !font-semibold text-ink">
+            Piani a pagamento
+          </h2>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+            Attivazione in corso. Questa sezione compare solo quando la vendita è abilitata
+            nell&apos;ambiente: i prezzi saranno pubblicati qui prima di poter acquistare.
+          </p>
+        </section>
+      ) : null}
 
-      <h2>Come si paga</h2>
+      <h2>I limiti della beta</h2>
+      {usage ? (
+        <>
+          <p>
+            Questi sono i limiti attivi sul tuo account
+            {usage.plan ? ` (piano ${usage.plan})` : ""}
+            {resetLabel ? `, con azzeramento il ${resetLabel}` : ""}. Li trovi sempre anche in{" "}
+            <Link to="/impostazioni">Impostazioni → Utilizzo</Link>.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="min-w-[420px]">
+              <thead>
+                <tr>
+                  <th>Operazione</th>
+                  <th>Al mese</th>
+                  <th>Al giorno</th>
+                </tr>
+              </thead>
+              <tbody>
+                {USAGE_KINDS.map((kind) => {
+                  const item = findUsage(usage, kind);
+                  if (!item) return null;
+                  return (
+                    <tr key={kind}>
+                      <td className="text-ink">{USAGE_LABELS[kind]}</td>
+                      <td>{item.limit}</td>
+                      <td>{item.daily_limit > 0 && item.daily_limit < item.limit ? item.daily_limit : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <p>
+          La beta ha un limite mensile per ogni tipo di operazione — profilo importato,
+          ricerca, adattamento del CV, lettera, invio — e un tetto giornaliero sulle
+          operazioni più costose. I numeri esatti dipendono dal tuo account: dopo
+          l&apos;accesso li trovi in <Link to="/impostazioni">Impostazioni → Utilizzo</Link>,
+          con la data in cui il contatore si azzera. Quando un limite è raggiunto il pulsante
+          si disattiva e ti diciamo quando riparte: nessun lavoro già fatto viene cancellato.
+        </p>
+      )}
+
+      <h2>Cosa include la beta</h2>
       <ul>
-        <li>Carta di credito o debito tramite fornitore di pagamenti certificato. Non conserviamo i dati della carta.</li>
-        <li>Fattura o ricevuta automatica via email a ogni addebito.</li>
-        <li>Nessun costo di attivazione, nessun costo nascosto, nessun acquisto minimo.</li>
-        <li>Puoi esportare tutti i tuoi dati o cancellare l&apos;account in qualsiasi momento.</li>
+        {included.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
       </ul>
 
       <h2>Aziende</h2>
       <p>
-        Il recruiting ha un catalogo separato, con verifica dell&apos;azienda, shortlist
-        spiegate e nessun accesso ai CV privati:{" "}
-        <strong>Pilot gratuito 14 giorni, poi da 390 €/mese</strong>. I dettagli sono nel
-        portale business.
+        ApplyMe è pensato per chi cerca lavoro. Non esiste un portale business, non vendiamo
+        accesso ai CV e non abbiamo un catalogo per i recruiter: se in futuro cambierà, sarà
+        una pagina separata e non toccherà i dati del tuo account.
       </p>
 
       <h2>Domande frequenti</h2>
@@ -329,11 +247,18 @@ export default function Prezzi() {
 
       <h2>Note</h2>
       <p>
-        Prezzi in euro. Per i consumatori IVA al 22% inclusa; per le aziende imponibile + IVA.
-        I limiti di &quot;fair use&quot; servono a evitare abusi automatici e non colpiscono un
-        uso personale intenso. Le condizioni complete sono nei{" "}
-        <a href="/termini">termini di servizio</a>. Questa pagina è un catalogo commerciale:
-        l&apos;attivazione del pagamento richiede un account confermato.
+        Questa pagina descrive lo stato attuale del servizio: nessun prezzo è pubblicato
+        perché nulla è in vendita. Le condizioni complete sono nei{" "}
+        <Link to="/termini">termini di servizio</Link>; il trattamento dei dati è
+        nell&apos;<Link to="/privacy">informativa privacy</Link>.
+        {usage
+          ? ` Contatori letti ora dal tuo account: ${USAGE_KINDS.map((kind) => {
+              const item = findUsage(usage, kind);
+              return item ? `${item.used}/${item.limit} ${usageNoun(kind, item.limit)}` : null;
+            })
+              .filter(Boolean)
+              .join(", ")}.`
+          : ""}
       </p>
     </LegalPage>
   );

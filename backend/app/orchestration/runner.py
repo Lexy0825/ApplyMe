@@ -354,6 +354,11 @@ class Orchestrator:
 
             assert isinstance(result, AgentResult)
             duration = int((time.monotonic() - started) * 1000)
+            # ``LLMResult.usage`` used to be thrown away; it is what the quota
+            # accounting and the cost review need.
+            usage = result.usage or {}
+            tokens_in = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
+            tokens_out = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
             self.store.set_step(
                 run_id=run_id,
                 step_key=spec.key,
@@ -363,6 +368,9 @@ class Orchestrator:
                 max_attempts=max_attempts,
                 output=result.model_dump(mode="json"),
                 duration_ms=duration,
+                tokens_in=tokens_in or None,
+                tokens_out=tokens_out or None,
+                model=result.model,
             )
             self.store.add_message(
                 run_id=run_id,

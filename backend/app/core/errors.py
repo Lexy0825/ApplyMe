@@ -31,6 +31,10 @@ TRANSITION_NOT_ALLOWED = "transition_not_allowed"
 APPROVAL_REQUIRED = "approval_required"
 RATE_LIMITED = "rate_limited"
 UPSTREAM_ERROR = "upstream_error"
+QUOTA_EXCEEDED = "quota_exceeded"
+QUOTA_UNAVAILABLE = "quota_unavailable"
+LLM_RATE_LIMITED = "llm_rate_limited"
+LLM_INPUT_TOO_LARGE = "llm_input_too_large"
 
 
 class ApiError(Exception):
@@ -86,6 +90,51 @@ def conflict(
 
 def bad_request(message: str, *, code: str = VALIDATION_ERROR) -> ApiError:
     return ApiError(400, code, message)
+
+
+def quota_exceeded(
+    *,
+    kind: str,
+    limit: int,
+    used: int,
+    daily_limit: int,
+    daily_used: int,
+    resets_at: Any = None,
+) -> ApiError:
+    """The plan for this kind is exhausted: the caller must wait for the reset."""
+    reached_daily = daily_limit > 0 and daily_used >= daily_limit
+    message = (
+        f"Limite giornaliero raggiunto per {kind}: riprova domani o passa a un piano superiore."
+        if reached_daily
+        else f"Limite mensile raggiunto per {kind}: si azzera il primo del mese."
+    )
+    return ApiError(
+        429,
+        QUOTA_EXCEEDED,
+        message,
+        details={
+            "kind": kind,
+            "limit": daily_limit if reached_daily else limit,
+            "used": daily_used if reached_daily else used,
+            "resets_at": resets_at.isoformat() if hasattr(resets_at, "isoformat") else resets_at,
+        },
+    )
+
+
+def llm_rate_limited(code: str = LLM_RATE_LIMITED) -> ApiError:
+    return ApiError(
+        429,
+        code,
+        "Il fornitore del modello è momentaneamente saturo. Riprova tra poco.",
+    )
+
+
+def llm_input_too_large() -> ApiError:
+    return ApiError(
+        422,
+        LLM_INPUT_TOO_LARGE,
+        "Il testo inviato al modello è troppo lungo. Riduci il CV o l'annuncio.",
+    )
 
 
 def supabase_not_configured() -> ApiError:

@@ -93,6 +93,19 @@ class Settings(BaseSettings):
     auth_login_rate_limit_per_window: int = 10
     auth_login_window_seconds: int = 15 * 60
 
+    # Beta plan quotas, enforced by `consume_quota` before the work starts.
+    # Monthly per kind; profile and search have no separate daily budget.
+    quota_monthly_profile: int = 5
+    quota_monthly_search: int = 200
+    quota_monthly_tailoring: int = 20
+    quota_monthly_letter: int = 20
+    quota_monthly_send: int = 30
+    quota_daily_profile: int = 5
+    quota_daily_search: int = 200
+    quota_daily_tailoring: int = 10
+    quota_daily_letter: int = 10
+    quota_daily_send: int = 10
+
     # Per-user limits for expensive operations (LLM, PDF Agent, email).
     search_rate_limit_per_minute: int = 20
     llm_rate_limit_per_minute: int = 10

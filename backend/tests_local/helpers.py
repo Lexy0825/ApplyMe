@@ -239,8 +239,96 @@ class FakeStorage:
         return self.buckets.setdefault(name, FakeStorageBucket())
 
 
+class FakeRpc:
+    """In-memory version of the SQL functions the app calls.
+
+    Mirrors `consume_quota` and `usage_counts` from migration 0016 closely
+    enough to test the API surface offline; the real SQL, including the
+    advisory lock, is exercised by ``tests_integration`` against Postgres.
+    """
+
+    def __init__(self, db: FakeSupabase, name: str, params: dict[str, Any]) -> None:
+        self.db = db
+        self.name = name
+        self.params = params
+
+    def execute(self) -> Result:
+        if self.name == "consume_quota":
+            return Result([self._consume()])
+        if self.name == "usage_counts":
+            return Result(self._counts())
+        raise ValueError(f"unexpected rpc: {self.name}")
+
+    def _rows(self, kind: str | None = None) -> list[dict[str, Any]]:
+        rows = self.db.tables.setdefault("usage_events", [])
+        return [
+            row
+            for row in rows
+            if str(row.get("user_id")) == str(self.params.get("p_user_id"))
+            and (kind is None or row.get("kind") == kind)
+        ]
+
+    def _consume(self) -> dict[str, Any]:
+        from datetime import UTC, datetime, timedelta
+        from uuid import uuid4
+
+        kind = str(self.params.get("p_kind"))
+        monthly_limit = int(self.params.get("p_monthly_limit") or 0)
+        daily_limit = int(self.params.get("p_daily_limit") or 0)
+        key = self.params.get("p_idempotency_key")
+        existing = self._rows(kind)
+        resets_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+        for row in existing:
+            if key and row.get("idempotency_key") == key:
+                return {
+                    "allowed": True,
+                    "used": len(existing),
+                    "daily_used": len(existing),
+                    "max_monthly": monthly_limit,
+                    "max_daily": daily_limit,
+                    "resets_at": resets_at,
+                    "event_id": row["id"],
+                }
+        if len(existing) >= monthly_limit or len(existing) >= daily_limit:
+            return {
+                "allowed": False,
+                "used": len(existing),
+                "daily_used": len(existing),
+                "max_monthly": monthly_limit,
+                "max_daily": daily_limit,
+                "resets_at": resets_at,
+                "event_id": None,
+            }
+        row = {
+            "id": str(uuid4()),
+            "user_id": self.params.get("p_user_id"),
+            "kind": kind,
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "model": None,
+            "idempotency_key": key,
+            "created_at": datetime.now(UTC).isoformat(),
+        }
+        self.db.tables["usage_events"].append(row)
+        return {
+            "allowed": True,
+            "used": len(existing) + 1,
+            "daily_used": len(existing) + 1,
+            "max_monthly": monthly_limit,
+            "max_daily": daily_limit,
+            "resets_at": resets_at,
+            "event_id": row["id"],
+        }
+
+    def _counts(self) -> list[dict[str, Any]]:
+        return [
+            {"kind": kind, "used": len(self._rows(kind)), "daily_used": len(self._rows(kind))}
+            for kind in ("profile", "search", "tailoring", "letter", "send")
+        ]
+
+
 class FakeSupabase:
-    """Minimal stand-in for ``supabase.Client`` (tables and storage)."""
+    """Minimal stand-in for ``supabase.Client`` (tables, storage, rpc)."""
 
     def __init__(self) -> None:
         self.tables: dict[str, list[dict[str, Any]]] = {}
@@ -248,6 +336,9 @@ class FakeSupabase:
 
     def table(self, name: str) -> FakeTable:
         return FakeTable(self.tables.setdefault(name, []))
+
+    def rpc(self, name: str, params: dict[str, Any] | None = None) -> FakeRpc:
+        return FakeRpc(self, name, params or {})
 
 
 # --- HTTP double ----------------------------------------------------------

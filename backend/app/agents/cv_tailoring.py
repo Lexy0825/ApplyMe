@@ -120,4 +120,5 @@ class CvTailoringAgent:
             model=llm_result.model,
             is_mock=llm_result.is_mock,
             duration_ms=int((time.perf_counter() - started) * 1000),
+            usage=llm_result.usage,
         )

@@ -23,6 +23,7 @@ from app.api.deps import (
     user_client,
     user_rate_limit,
 )
+from app.api.routes_usage import usage_payload
 from app.api.serializers import cv_version_out, job_out
 from app.db.repositories.applications import ApplicationRepository
 from app.db.repositories.cv import VERSION_COLUMNS, CvVersionRepository
@@ -246,6 +247,15 @@ def compat_job(
     match = MatchRepository(client, str(user.user_id)).for_jobs([job_id]).get(job_id)
     payload = job_out(row, saved=job_id in saved).model_dump(mode="json")
     return payload | {"match": _match_payload(match)}
+
+
+@router.get("/usage", summary="Usage and limits in the frontend's view model")
+def compat_usage(
+    user: Annotated[Any, Depends(require_user)],
+    service: Annotated[Any, Depends(service_client)],
+    settings: Annotated[Any, Depends(settings_dep)],
+) -> dict[str, Any]:
+    return usage_payload(service, str(user.user_id), settings).model_dump(mode="json")
 
 
 @router.get("/jobs/{job_id}/contact", summary="Recipient email or apply link for a job")

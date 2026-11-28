@@ -17,7 +17,7 @@ from app.api.deps import (
     user_rate_limit,
 )
 from app.api.serializers import profile_out, run_out
-from app.core import errors
+from app.core import errors, quota
 from app.db.repositories.profiles import ProfileFactRepository, ProfileRepository
 from app.models.enums import RunKind
 from app.models.profiles import (
@@ -174,6 +174,15 @@ def extract_profile(
     _rate: Annotated[None, Depends(user_rate_limit("llm"))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ProfileExtractionResponse:
+    # One extraction per CV is the expensive step: the quota is checked before
+    # the run is created, and a retry with the same key does not consume twice.
+    event_id = quota.consume(
+        client,
+        user_id=str(user.user_id),
+        kind="profile",
+        settings=settings,
+        idempotency_key=idempotency_key,
+    )
     run = run_orchestrator.start(
         kind=RunKind.PROFILE,
         intent={
@@ -184,4 +193,5 @@ def extract_profile(
         idempotency_key=idempotency_key,
     )
     final = execute_started_run(run_orchestrator, run, settings)
+    quota.record_run_tokens(client, event_id, run_orchestrator.store, str(run["id"]))
     return extraction_response(run_orchestrator, client, str(user.user_id), final)

@@ -13,7 +13,7 @@ RUN_COLUMNS = (
 )
 STEP_COLUMNS = (
     "id,run_id,step_key,agent,status,attempt,max_attempts,input,output,error_code,"
-    "error_message,started_at,finished_at,duration_ms"
+    "error_message,started_at,finished_at,duration_ms,tokens_in,tokens_out,model"
 )
 MESSAGE_COLUMNS = "id,run_id,from_agent,to_agent,type,payload,confidence,attempt,created_at"
 
@@ -136,6 +136,9 @@ class RunStepRepository(Repository):
         error_code: str | None = None,
         error_message: str | None = None,
         duration_ms: int | None = None,
+        tokens_in: int | None = None,
+        tokens_out: int | None = None,
+        model: str | None = None,
     ) -> dict[str, Any] | None:
         rows = self._execute(
             self._scope(self._table().update(
@@ -145,6 +148,9 @@ class RunStepRepository(Repository):
                     "error_code": error_code,
                     "error_message": error_message,
                     "duration_ms": duration_ms,
+                    "tokens_in": tokens_in,
+                    "tokens_out": tokens_out,
+                    "model": model,
                     "finished_at": to_iso(utcnow()),
                 }
             ))

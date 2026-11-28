@@ -17,7 +17,7 @@ from app.api.deps import (
     user_rate_limit,
 )
 from app.api.serializers import job_out, search_out
-from app.core import errors
+from app.core import errors, quota
 from app.core.time import utcnow
 from app.db.repositories.jobs import JobRepository, SavedJobRepository
 from app.db.repositories.profiles import ProfileFactRepository, ProfileRepository
@@ -55,6 +55,13 @@ def search_now(
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> SearchResultSet:
     intent = {"filters": payload.model_dump(mode="json", exclude_none=True)}
+    quota.consume(
+        client,
+        user_id=str(user.user_id),
+        kind="search",
+        settings=settings,
+        idempotency_key=idempotency_key,
+    )
     run = run_orchestrator.start(
         kind=RunKind.SEARCH, intent=intent, idempotency_key=idempotency_key
     )

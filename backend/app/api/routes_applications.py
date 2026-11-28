@@ -7,9 +7,15 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import require_user, settings_dep, user_client, user_rate_limit
+from app.api.deps import (
+    require_user,
+    service_client,
+    settings_dep,
+    user_client,
+    user_rate_limit,
+)
 from app.api.serializers import application_out
-from app.core import errors
+from app.core import errors, quota
 from app.core.time import to_iso, utcnow
 from app.db.repositories.applications import APPLICATION_COLUMNS, ApplicationRepository
 from app.db.repositories.cv import CvVersionRepository
@@ -51,6 +57,7 @@ def send_application(
     payload: ApplicationSendRequest,
     user: Annotated[Any, Depends(require_user)],
     client: Annotated[Any, Depends(user_client)],
+    service: Annotated[Any, Depends(service_client)],
     settings: Annotated[Any, Depends(settings_dep)],
     _rate: Annotated[None, Depends(user_rate_limit("send"))],
 ) -> ApplicationOut:
@@ -83,6 +90,10 @@ def send_application(
     body = str(letter.get("content") or "")
     if payload.note:
         body = f"{body}\n\n{payload.note}"
+
+    # Sending is the most expensive step (two PDF renders plus an email): the
+    # quota is checked here, on the server, before either render starts.
+    quota.consume(service, user_id=str(user.user_id), kind="send", settings=settings)
 
     pdf_client = get_pdf_agent_client()
     try:

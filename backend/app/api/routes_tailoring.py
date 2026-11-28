@@ -20,7 +20,7 @@ from app.api.deps import (
     user_rate_limit,
 )
 from app.api.serializers import cv_version_out, tailoring_out
-from app.core import errors
+from app.core import errors, quota
 from app.core.idempotency import run_idempotent
 from app.core.time import to_iso, utcnow
 from app.db.repositories.cv import CvVersionRepository
@@ -62,6 +62,15 @@ def create_tailoring(
         raise errors.not_found("cv_version", payload.base_version_id)
 
     def _create() -> dict[str, Any]:
+        # Reserve the slot before the row and the run exist: a refused request
+        # must not leave a dangling tailoring behind.
+        event_id = quota.consume(
+            service,
+            user_id=str(user.user_id),
+            kind="tailoring",
+            settings=settings,
+            idempotency_key=idempotency_key,
+        )
         rows = (
             client.table(TABLE)
             .insert(
@@ -94,6 +103,7 @@ def create_tailoring(
         )
         client.table(TABLE).update({"run_id": run["id"]}).eq("id", row["id"]).execute()
         final = execute_started_run(run_orchestrator, run, settings)
+        quota.record_run_tokens(service, event_id, run_orchestrator.store, str(run["id"]))
 
         refreshed = (
             client.table(TABLE)

@@ -26,6 +26,7 @@ from app.api import (
     routes_search,
     routes_sources,
     routes_tailoring,
+    routes_usage,
 )
 from app.api.handlers import register_exception_handlers
 from app.config import Settings, get_settings
@@ -116,6 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         routes_estimates,
         routes_admin,
         routes_privacy,
+        routes_usage,
     ):
         app.include_router(module.router, prefix=prefix)
     # `searches` lives in the search module but has its own prefix.

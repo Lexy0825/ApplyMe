@@ -48,6 +48,9 @@ class AgentResult(BaseModel):
     model: str | None = None
     is_mock: bool = False
     duration_ms: int = 0
+    # ``LLMResult.usage`` as the provider reported it (tokens in/out). Stored on
+    # the step and summed into the usage event that paid for this call.
+    usage: dict[str, Any] = Field(default_factory=dict)
 
 
 class AgentDataAccess(Protocol):

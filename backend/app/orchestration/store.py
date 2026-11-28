@@ -135,6 +135,9 @@ class SupabaseRunStore:
         error_code: str | None = None,
         error_message: str | None = None,
         duration_ms: int | None = None,
+        tokens_in: int | None = None,
+        tokens_out: int | None = None,
+        model: str | None = None,
     ) -> dict[str, Any]:
         if status == "running":
             return self._steps.start_step(
@@ -153,6 +156,9 @@ class SupabaseRunStore:
             error_code=error_code,
             error_message=error_message,
             duration_ms=duration_ms,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            model=model,
         )
         return finished or {}
 
@@ -284,6 +290,9 @@ class InMemoryRunStore:
         error_code: str | None = None,
         error_message: str | None = None,
         duration_ms: int | None = None,
+        tokens_in: int | None = None,
+        tokens_out: int | None = None,
+        model: str | None = None,
     ) -> dict[str, Any]:
         key = f"{run_id}:{step_key}"
         row = self.steps.get(key) or {
@@ -303,6 +312,9 @@ class InMemoryRunStore:
                 "error_code": error_code,
                 "error_message": error_message,
                 "duration_ms": duration_ms,
+                "tokens_in": tokens_in if tokens_in is not None else row.get("tokens_in"),
+                "tokens_out": tokens_out if tokens_out is not None else row.get("tokens_out"),
+                "model": model if model is not None else row.get("model"),
                 "started_at": row.get("started_at") or (utcnow() if status == "running" else None),
                 "finished_at": utcnow() if status in {"succeeded", "failed", "skipped"} else None,
             }

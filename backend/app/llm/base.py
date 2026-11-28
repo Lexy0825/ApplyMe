@@ -21,11 +21,14 @@ class LLMError(Exception):
         code: str = "provider_error",
         transient: bool = False,
         status_code: int | None = None,
+        retry_after: float | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.transient = transient
         self.status_code = status_code
+        # The provider's own Retry-After, so the runner can back off properly.
+        self.retry_after = retry_after
 
 
 class LLMResult(BaseModel):

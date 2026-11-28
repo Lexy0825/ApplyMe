@@ -23,7 +23,13 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.agents.base import AgentContext, AgentError, AgentResult, load_prompt
+from app.agents.base import (
+    AgentContext,
+    AgentError,
+    AgentResult,
+    agent_error_from_llm,
+    load_prompt,
+)
 from app.llm.base import LLMError
 from app.models.provenance import Provenance
 
@@ -405,12 +411,15 @@ class ProfilingAgent:
             {"cv": source, "links": links, "locale": payload.get("locale", "it")},
             ensure_ascii=False,
         )
-        llm_result = ctx.llm.complete_json(
-            system=load_prompt("profile_extraction"),
-            user=user_prompt,
-            schema_hint="profile_extraction",
-            timeout=float(payload.get("timeout", 60)),
-        )
+        try:
+            llm_result = ctx.llm.complete_json(
+                system=load_prompt("profile_extraction"),
+                user=user_prompt,
+                schema_hint="profile_extraction",
+                timeout=float(payload.get("timeout", 60)),
+            )
+        except LLMError as exc:
+            raise agent_error_from_llm(exc) from exc
         try:
             extraction = _Extraction.model_validate(llm_result.content)
         except ValidationError as exc:
@@ -488,4 +497,5 @@ class ProfilingAgent:
             model=llm_result.model,
             is_mock=is_mock,
             duration_ms=int((time.perf_counter() - started) * 1000),
+            usage=llm_result.usage,
         )

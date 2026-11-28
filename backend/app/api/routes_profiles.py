@@ -61,11 +61,7 @@ def extraction_response(
 ) -> ProfileExtractionResponse:
     """Turn a finished profiling run into the payload shared by both callers."""
     if final.get("state") == "failed":
-        raise errors.ApiError(
-            502,
-            final.get("error_code") or "agent_failed",
-            final.get("error_message") or "Profile extraction failed.",
-        )
+        raise errors.agent_failure(final)
 
     facts = ProfileFactRepository(client, user_id).list(limit=100)
     steps = run_orchestrator.store.list_steps(str(final["id"]))

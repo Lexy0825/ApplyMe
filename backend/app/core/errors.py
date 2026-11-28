@@ -129,6 +129,22 @@ def llm_rate_limited(code: str = LLM_RATE_LIMITED) -> ApiError:
     )
 
 
+def agent_failure(final: dict[str, Any]) -> ApiError:
+    """Map a failed run to an API error, keeping the LLM codes meaningful."""
+    code = str(final.get("error_code") or "agent_failed")
+    if code == LLM_RATE_LIMITED:
+        error = llm_rate_limited()
+        error.details["retry_after_seconds"] = 60
+        return error
+    if code == LLM_INPUT_TOO_LARGE:
+        return llm_input_too_large()
+    return ApiError(
+        502,
+        code,
+        str(final.get("error_message") or "L'elaborazione non è andata a buon fine."),
+    )
+
+
 def llm_input_too_large() -> ApiError:
     return ApiError(
         422,

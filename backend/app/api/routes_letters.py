@@ -108,11 +108,7 @@ def create_letter(
             client.table("cover_letters").update({"status": "discarded"}).eq(
                 "id", letter["id"]
             ).execute()
-            raise errors.ApiError(
-                502,
-                final.get("error_code") or "agent_failed",
-                final.get("error_message") or "Cover letter generation failed.",
-            )
+            raise errors.agent_failure(final)
         return letter_out(refreshed[0]).model_dump(mode="json")
 
     body, _replayed = run_idempotent(

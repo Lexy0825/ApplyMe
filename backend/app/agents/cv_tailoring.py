@@ -12,8 +12,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.agents.base import AgentContext, AgentError, AgentResult, load_prompt
+from app.agents.base import AgentContext, AgentError, AgentResult, agent_error_from_llm, load_prompt
 from app.agents.cv_payload import bounded_cv
+from app.llm.base import LLMError
 from app.models.provenance import Provenance
 
 
@@ -69,12 +70,15 @@ class CvTailoringAgent:
             },
             ensure_ascii=False,
         )
-        llm_result = ctx.llm.complete_json(
-            system=load_prompt("cv_tailoring"),
-            user=user_prompt,
-            schema_hint="cv_tailoring",
-            timeout=float(payload.get("timeout", 90)),
-        )
+        try:
+            llm_result = ctx.llm.complete_json(
+                system=load_prompt("cv_tailoring"),
+                user=user_prompt,
+                schema_hint="cv_tailoring",
+                timeout=float(payload.get("timeout", 90)),
+            )
+        except LLMError as exc:
+            raise agent_error_from_llm(exc) from exc
         try:
             proposal = _Proposal.model_validate(llm_result.content)
         except ValidationError as exc:

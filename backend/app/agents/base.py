@@ -15,7 +15,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel, Field
 
 from app.config import Settings
-from app.llm.base import LLMProvider
+from app.llm.base import LLMError, LLMProvider
 from app.logging import get_logger
 from app.models.provenance import Provenance
 
@@ -31,6 +31,31 @@ class AgentError(Exception):
         super().__init__(message)
         self.code = code
         self.transient = transient
+
+
+def agent_error_from_llm(exc: LLMError) -> AgentError:
+    """Translate a provider failure into a stable agent code.
+
+    Without this the runner's catch-all would label a saturated provider as
+    ``agent_crashed``, which the client cannot retry meaningfully.
+    """
+    if exc.code == "llm_rate_limited":
+        return AgentError(
+            "Il fornitore del modello è momentaneamente saturo.",
+            code="llm_rate_limited",
+            transient=True,
+        )
+    if exc.code == "llm_input_too_large":
+        return AgentError(
+            "Il testo inviato al modello è troppo lungo.",
+            code="llm_input_too_large",
+            transient=False,
+        )
+    return AgentError(
+        "Il modello non ha completato la richiesta.",
+        code=exc.code or "provider_error",
+        transient=exc.transient,
+    )
 
 
 def load_prompt(name: str) -> str:

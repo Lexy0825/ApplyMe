@@ -122,11 +122,7 @@ def create_tailoring(
                     "decided_at": to_iso(utcnow()),
                 }
             ).eq("id", row["id"]).execute()
-            raise errors.ApiError(
-                502,
-                final.get("error_code") or "agent_failed",
-                final.get("error_message") or "Tailoring failed.",
-            )
+            raise errors.agent_failure(final)
         return tailoring_out(refreshed[0]).model_dump(mode="json")
 
     body, _replayed = run_idempotent(

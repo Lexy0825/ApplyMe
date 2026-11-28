@@ -17,7 +17,34 @@ from app.logging import get_logger
 
 logger = get_logger("llm.groq")
 
-_RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504}
+_RETRYABLE_STATUS = {408, 409, 500, 502, 503, 504}
+_CONTEXT_CODES = {"context_length_exceeded", "input_too_large", "request_too_large"}
+_CONTEXT_HINTS = ("context length", "context window", "maximum context", "too many tokens")
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    raw = response.headers.get("retry-after")
+    if not raw:
+        return None
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return None
+
+
+def _is_context_overflow(response: httpx.Response) -> bool:
+    """Recognise the provider's 'prompt too long' answer without exposing it."""
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    error = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(error, dict):
+        return False
+    if str(error.get("code") or "") in _CONTEXT_CODES:
+        return True
+    message = str(error.get("message") or "").lower()
+    return any(hint in message for hint in _CONTEXT_HINTS)
 
 
 def _extract_json(text: str) -> dict[str, Any]:
@@ -90,6 +117,21 @@ class GroqProvider:
                     response = client.post(
                         f"{self.base_url}/chat/completions", json=payload, headers=headers
                     )
+                if response.status_code == 429:
+                    # Saturation of the account: retryable, and the client must
+                    # see a stable code instead of a generic crash.
+                    last_error = LLMError(
+                        "The model provider is rate limiting this account.",
+                        code="llm_rate_limited",
+                        transient=True,
+                        status_code=429,
+                        retry_after=_retry_after(response),
+                    )
+                    logger.warning("groq_rate_limited", extra={"attempt": attempt})
+                    self._sleep(attempt, response.headers.get("retry-after"))
+                    if attempt == self.max_attempts:
+                        raise last_error
+                    continue
                 if response.status_code in _RETRYABLE_STATUS:
                     last_error = LLMError(
                         f"Groq returned {response.status_code}.",
@@ -97,8 +139,19 @@ class GroqProvider:
                         status_code=response.status_code,
                     )
                     self._sleep(attempt, response.headers.get("retry-after"))
+                    if attempt == self.max_attempts:
+                        raise last_error
                     continue
                 if response.status_code >= 400:
+                    if _is_context_overflow(response):
+                        raise LLMError(
+                            "The prompt exceeds the model's context window.",
+                            code="llm_input_too_large",
+                            transient=False,
+                            status_code=response.status_code,
+                        )
+                    # The provider text can echo the organisation, the key or
+                    # internal quotas: only the status is ever kept.
                     raise LLMError(
                         f"Groq rejected the request ({response.status_code}).",
                         transient=False,

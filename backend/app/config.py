@@ -106,6 +106,11 @@ class Settings(BaseSettings):
     quota_daily_letter: int = 10
     quota_daily_send: int = 10
 
+    # Feedback: free text from the user, so it is both limited and de-duplicated.
+    feedback_rate_limit_per_hour: int = 10
+    feedback_rate_limit_per_day: int = 30
+    feedback_dedupe_minutes: int = 10
+
     # Per-user limits for expensive operations (LLM, PDF Agent, email).
     search_rate_limit_per_minute: int = 20
     llm_rate_limit_per_minute: int = 10

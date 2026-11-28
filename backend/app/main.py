@@ -74,6 +74,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.auth_login_rate_limit_per_window,
         settings.auth_login_window_seconds,
     )
+    app.state.feedback_hour_limiter = SlidingWindowLimiter(
+        settings.feedback_rate_limit_per_hour, 3600
+    )
+    app.state.feedback_day_limiter = SlidingWindowLimiter(
+        settings.feedback_rate_limit_per_day, 24 * 3600
+    )
     app.state.user_rate_limiters = {
         "search": SlidingWindowLimiter(settings.search_rate_limit_per_minute, 60),
         "llm": SlidingWindowLimiter(settings.llm_rate_limit_per_minute, 60),
@@ -117,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         routes_estimates,
         routes_admin,
         routes_privacy,
+        routes_feedback,
         routes_usage,
     ):
         app.include_router(module.router, prefix=prefix)

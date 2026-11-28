@@ -97,6 +97,29 @@ def user_rate_limit(name: str):
     return dependency
 
 
+def feedback_rate_limit(
+    request: Request,
+    user: Annotated[UserContext, Depends(require_user)],
+) -> None:
+    """10 reports per hour and 30 per day, per user.
+
+    Feedback is free text from the user: without a cap it is both a spam and a
+    cost vector. Both windows are checked, and the stricter one answers 429.
+    """
+    for name in ("feedback_hour_limiter", "feedback_day_limiter"):
+        limiter = getattr(request.app.state, name, None)
+        if limiter is None:
+            continue
+        retry_after = limiter.hit(str(user.user_id))
+        if retry_after is not None:
+            raise errors.ApiError(
+                429,
+                errors.RATE_LIMITED,
+                "Hai inviato troppe segnalazioni. Attendi prima di inviarne altre.",
+                details={"retry_after_seconds": retry_after},
+            )
+
+
 def user_client(
     user: Annotated[UserContext, Depends(require_user)],
     db: Annotated[SupabaseGateway, Depends(gateway)],

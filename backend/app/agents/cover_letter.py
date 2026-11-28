@@ -14,6 +14,12 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.base import AgentContext, AgentError, AgentResult, agent_error_from_llm, load_prompt
 from app.agents.cv_payload import bounded_cv
+from app.agents.safety import (
+    DATA_ONLY_INSTRUCTION,
+    find_unexpected_contacts,
+    redact,
+    untrusted_block,
+)
 from app.llm.base import LLMError
 from app.models.provenance import Provenance
 from app.orchestration.machine import guard_letter
@@ -46,15 +52,19 @@ class CoverLetterAgent:
         # Raises approval_required when the CV has not been approved yet.
         guard_letter(cv_version_status=version.get("status"))
 
+        cv_text = json.dumps(bounded_cv(version.get("content") or {}), ensure_ascii=False)
+        job_brief = {
+            "title": job.get("title"),
+            "company": job.get("company"),
+            "location": job.get("location"),
+            "description": untrusted_block(
+                "job_description", (job.get("description") or "")[:6000]
+            ),
+        }
         user_prompt = json.dumps(
             {
-                "cv": bounded_cv(version.get("content") or {}),
-                "job": {
-                    "title": job.get("title"),
-                    "company": job.get("company"),
-                    "location": job.get("location"),
-                    "description": (job.get("description") or "")[:6000],
-                },
+                "cv": untrusted_block("cv", cv_text),
+                "job": job_brief,
                 "tone": payload.get("tone") or "professionale",
                 "notes": payload.get("extra_notes"),
             },
@@ -62,7 +72,7 @@ class CoverLetterAgent:
         )
         try:
             llm_result = ctx.llm.complete_json(
-                system=load_prompt("cover_letter"),
+                system=f"{load_prompt('cover_letter')}\n\n{DATA_ONLY_INSTRUCTION}",
                 user=user_prompt,
                 schema_hint="cover_letter",
                 timeout=float(payload.get("timeout", 90)),
@@ -78,7 +88,19 @@ class CoverLetterAgent:
                 transient=True,
             ) from exc
 
+        # A letter must not send the candidate to an address the model (or a
+        # hostile ad) invented: anything not present in the inputs is redacted.
+        sources = [cv_text, json.dumps(job_brief, ensure_ascii=False)]
+        unexpected = find_unexpected_contacts(letter.content, sources)
+        if unexpected:
+            letter = _Letter(content=redact(letter.content, unexpected), warnings=letter.warnings)
+
         warnings = list(letter.warnings)
+        if unexpected:
+            warnings.append(
+                "Rimossi riferimenti di contatto (email, URL o telefoni) che non "
+                "compaiono nel CV o nell'annuncio."
+            )
         if llm_result.is_mock:
             warnings.append("Lettera demo (provider fake): non inviare.")
         ctx.data.update_cover_letter(

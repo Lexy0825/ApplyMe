@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.base import AgentContext, AgentError, AgentResult, agent_error_from_llm, load_prompt
 from app.agents.cv_payload import bounded_cv
+from app.agents.safety import DATA_ONLY_INSTRUCTION, find_unexpected_contacts, untrusted_block
 from app.llm.base import LLMError
 from app.models.provenance import Provenance
 
@@ -60,11 +61,14 @@ class CvTailoringAgent:
             "title": job.get("title"),
             "company": job.get("company"),
             "location": job.get("location"),
-            "description": (job.get("description") or "")[:4000],
+            "description": untrusted_block(
+                "job_description", (job.get("description") or "")[:4000]
+            ),
         }
+        cv_text = json.dumps(bounded_cv(version.get("content") or {}), ensure_ascii=False)
         user_prompt = json.dumps(
             {
-                "cv": bounded_cv(version.get("content") or {}),
+                "cv": untrusted_block("cv", cv_text),
                 "job": job_brief,
                 "instructions": payload.get("instructions"),
             },
@@ -72,7 +76,7 @@ class CvTailoringAgent:
         )
         try:
             llm_result = ctx.llm.complete_json(
-                system=load_prompt("cv_tailoring"),
+                system=f"{load_prompt('cv_tailoring')}\n\n{DATA_ONLY_INSTRUCTION}",
                 user=user_prompt,
                 schema_hint="cv_tailoring",
                 timeout=float(payload.get("timeout", 90)),
@@ -88,7 +92,32 @@ class CvTailoringAgent:
                 transient=True,
             ) from exc
 
+        # Contacts invented by the model (or planted by a hostile listing) do
+        # not belong in a CV: they are dropped, and the user is told.
+        sources = [cv_text, json.dumps(job_brief, ensure_ascii=False)]
+        kept_sections = []
+        dropped = 0
+        for section in proposal.sections:
+            kept = [
+                item
+                for item in section.items
+                if not find_unexpected_contacts(item.text, sources)
+            ]
+            dropped += len(section.items) - len(kept)
+            kept_sections.append(_Section(heading=section.heading, items=kept))
+        if dropped:
+            proposal = _Proposal(
+                sections=kept_sections,
+                keywords_added=proposal.keywords_added,
+                warnings=proposal.warnings,
+            )
+
         warnings = list(proposal.warnings)
+        if dropped:
+            warnings.append(
+                f"Rimossi {dropped} riferimenti di contatto (email, URL o telefoni) "
+                "che non compaiono nel CV o nell'annuncio."
+            )
         if llm_result.is_mock:
             warnings.append("Proposta demo (provider fake): non usare per candidarsi.")
         if not proposal.sections:

@@ -107,6 +107,10 @@ class Settings(BaseSettings):
     quota_daily_letter: int = 10
     quota_daily_send: int = 10
 
+    # Public waitlist: no account, so it is limited per IP and per email.
+    waitlist_rate_limit_per_hour: int = 10
+    waitlist_email_rate_limit_per_day: int = 3
+
     # Feedback: free text from the user, so it is both limited and de-duplicated.
     feedback_rate_limit_per_hour: int = 10
     feedback_rate_limit_per_day: int = 30

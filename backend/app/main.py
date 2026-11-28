@@ -27,6 +27,7 @@ from app.api import (
     routes_sources,
     routes_tailoring,
     routes_usage,
+    routes_waitlist,
 )
 from app.api.handlers import register_exception_handlers
 from app.config import Settings, get_settings
@@ -99,6 +100,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.auth_login_rate_limit_per_window,
         settings.auth_login_window_seconds,
     )
+    app.state.waitlist_ip_limiter = SlidingWindowLimiter(
+        settings.waitlist_rate_limit_per_hour, 3600
+    )
+    app.state.waitlist_email_limiter = SlidingWindowLimiter(
+        settings.waitlist_email_rate_limit_per_day, 24 * 3600
+    )
     app.state.feedback_hour_limiter = SlidingWindowLimiter(
         settings.feedback_rate_limit_per_hour, 3600
     )
@@ -150,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         routes_privacy,
         routes_feedback,
         routes_usage,
+        routes_waitlist,
     ):
         app.include_router(module.router, prefix=prefix)
     # `searches` lives in the search module but has its own prefix.

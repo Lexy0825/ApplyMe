@@ -1,7 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { Check, FileText, Loader2, Search, ShieldCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Note } from "../components/Note";
 import { api } from "../lib/api";
@@ -155,6 +154,7 @@ export default function Benvenuto() {
               accept="application/pdf,.pdf"
               onChange={handleFile}
               disabled={busy}
+              data-testid="cv-upload"
               className="sr-only"
             />
             {busy ? (
@@ -180,21 +180,31 @@ export default function Benvenuto() {
             <p className="mt-3 truncate text-[12px] text-ink-soft">{fileName}</p>
           ) : null}
 
-          {stage !== "idle" || parsed ? (
-            <ol className="mt-5 space-y-3 border-t border-rule pt-4">
-              <StageRow
-                label="Lettura del PDF"
-                state={parsed ? "done" : stage === "parsing" ? "active" : "pending"}
-                hint={parsed ? `${parsed.content.experience.length} esperienze, ${parsed.content.skills.length} competenze` : undefined}
-              />
-              <StageRow
-                label="Costruzione del profilo"
-                state={
-                  extraction ? "done" : stage === "profiling" ? "active" : "pending"
-                }
-              />
-            </ol>
-          ) : null}
+          <ol className="mt-5 space-y-3 border-t border-rule pt-4">
+            <StageRow
+              label="1 · Carica il CV"
+              state={parsed ? "done" : stage === "parsing" ? "active" : "pending"}
+              hint={
+                parsed
+                  ? `${parsed.content.experience.length} esperienze, ${parsed.content.skills.length} competenze`
+                  : "Un PDF, massimo 8 MB."
+              }
+            />
+            <StageRow
+              label="2 · Verifica il profilo"
+              state={extraction ? "done" : stage === "profiling" ? "active" : "pending"}
+              hint={
+                extraction
+                  ? "Controlla i dati estratti: ogni fatto ha una fonte."
+                  : "Estraiamo ruoli, competenze, lingue e formazione."
+              }
+            />
+            <StageRow
+              label="3 · Fai la prima ricerca"
+              state={extraction ? "active" : "pending"}
+              hint="Scegli gli annunci e guarda perché hanno quel punteggio."
+            />
+          </ol>
 
           {error ? (
             <div className="mt-4">
@@ -218,16 +228,6 @@ export default function Benvenuto() {
                   <Check size={16} aria-hidden />
                   <p className="text-[13px] font-semibold">Profilo creato dal CV</p>
                 </span>
-                <Badge
-                  tone={extraction.isMock ? "marker" : "verified"}
-                  title={
-                    extraction.isMock
-                      ? "Profilo generato dal provider demo: non è output di un modello reale"
-                      : "Profilo generato da un modello reale, non dal provider demo"
-                  }
-                >
-                  {extraction.isMock ? "Demo" : "Profilo reale"}
-                </Badge>
               </div>
               {extraction.headline ? (
                 <p className="mt-2 font-serif text-[22px] leading-tight text-ink">
@@ -259,10 +259,10 @@ export default function Benvenuto() {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {extraction ? (
               <>
-                <Button onClick={() => navigate("/profilo")}>Vai al profilo</Button>
+                <Button onClick={() => navigate("/profilo")}>Verifica il profilo</Button>
                 <Button variant="secondary" onClick={() => navigate("/ricerca")}>
                   <Search size={16} aria-hidden />
-                  Cerca annunci
+                  Fai la prima ricerca
                 </Button>
               </>
             ) : (

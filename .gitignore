@@ -30,3 +30,8 @@ simulation.html
 
 # Log e script dei servizi di sviluppo avviati in locale
 .runtime/
+# Artefatti dei test e2e (report, screenshot, video, allegati del sink SMTP)
+frontend/e2e/report/
+frontend/e2e/test-results/
+frontend/e2e/screenshots/
+.e2e-mail/

@@ -318,7 +318,12 @@ function TailoringWorkspace({
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {approved ? null : (
-              <Button variant="secondary" onClick={acceptAll} disabled={pending === 0}>
+              <Button
+                variant="secondary"
+                onClick={acceptAll}
+                disabled={pending === 0}
+                data-testid="tailoring-accept-all"
+              >
                 Accetta tutte le proposte
               </Button>
             )}
@@ -338,6 +343,7 @@ function TailoringWorkspace({
                 <Button
                   onClick={() => void saveAndApprove()}
                   disabled={pending > 0 || accepted === 0 || saving}
+                  data-testid="tailoring-accept"
                 >
                   {saving ? "Salvataggio…" : "Approva CV adattato"}
                 </Button>

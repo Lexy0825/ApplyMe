@@ -345,6 +345,7 @@ export default function Lettera() {
           </label>
           <textarea
             id="letter-text"
+            data-testid="letter-text"
             value={text}
             onChange={(event) => {
               setText(event.target.value);
@@ -380,6 +381,7 @@ export default function Lettera() {
               variant="ghost"
               onClick={() => void approveLetter()}
               disabled={text.trim().length < 80 || approving || letter.status === "approved"}
+              data-testid="letter-approve"
             >
               {approving ? "Approvazione…" : letter.status === "approved" ? "Approvata" : "Approva lettera"}
             </Button>

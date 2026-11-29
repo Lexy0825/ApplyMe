@@ -14,7 +14,7 @@ export default function Accedi() {
   const { session, signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const isCompany = new URLSearchParams(location.search).get("tipo") === "azienda";
+  const justDeleted = Boolean((location.state as { deleted?: boolean } | null)?.deleted);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -67,35 +67,32 @@ export default function Accedi() {
 
   return (
     <AuthFrame
-      eyebrow={isCompany ? "Area aziende" : "Accesso"}
-      title={isCompany ? "Bentornata, azienda." : "Bentornato."}
-      description={
-        isCompany
-          ? "Entra con l’account della tua azienda per cercare i profili che ti servono."
-          : "Entra per riprendere la ricerca, le versioni del CV e le tue candidature."
-      }
+      eyebrow="Accesso"
+      title="Bentornato."
+      description="Entra per riprendere la ricerca, le versioni del CV e le tue candidature."
       footer={
-        isCompany ? (
-          <>
-            Sei un candidato?{" "}
-            <Link to="/accedi" className="font-semibold text-pop underline underline-offset-4">
-              Accedi come candidato
-            </Link>
-          </>
-        ) : (
-          <>
-            Non hai ancora un account?{" "}
-            <Link to="/iscriviti" className="font-semibold text-pop underline underline-offset-4">
-              Iscriviti
-            </Link>
-          </>
-        )
+        <>
+          Non hai ancora un account?{" "}
+          <Link to="/iscriviti" className="font-semibold text-pop underline underline-offset-4">
+            Iscriviti
+          </Link>
+        </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      {justDeleted ? (
+        <div className="mb-4">
+          <Note tone="success" title="Account eliminato">
+            Abbiamo cancellato il tuo account, i CV, le lettere e le candidature. Non riceverai
+            altre email da ApplyMe. Grazie per averlo provato.
+          </Note>
+        </div>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="space-y-4" data-testid="login-form">
         <Field label="Email" htmlFor="login-email">
           <input
             id="login-email"
+            data-testid="login-email"
             type="email"
             autoComplete="email"
             required
@@ -142,7 +139,12 @@ export default function Accedi() {
             {error}
           </Note>
         ) : null}
-        <Button type="submit" className="w-full" disabled={submitting || !email || !password}>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={submitting || !email || !password}
+          data-testid="login-submit"
+        >
           {submitting ? "Accesso in corso…" : "Accedi"}
         </Button>
       </form>

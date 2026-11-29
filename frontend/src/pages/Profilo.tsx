@@ -3,6 +3,7 @@ import { FileUp, FileText, Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button, buttonClass } from "../components/Button";
+import { EmptyState } from "../components/EmptyState";
 import { Field, TextInput } from "../components/Field";
 import { Note } from "../components/Note";
 import { PageHeader } from "../components/PageHeader";
@@ -207,7 +208,14 @@ export default function Profilo() {
             </div>
           </div>
           <label className="mt-5 flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-rule-strong bg-paper/70 px-4 py-5 text-center transition-colors hover:border-pop hover:bg-pop-soft/50">
-            <input type="file" accept="application/pdf,.pdf" onChange={handleCvUpload} disabled={uploadingCv} className="sr-only" />
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={handleCvUpload}
+              disabled={uploadingCv}
+              data-testid="cv-upload"
+              className="sr-only"
+            />
             {uploadingCv ? (
               <span className="text-sm font-semibold text-pop">Lettura del CV in corso…</span>
             ) : (
@@ -327,11 +335,15 @@ export default function Profilo() {
           </div>
 
           {!loading && !error && facts.length === 0 ? (
-            <div className="rounded-2xl border border-rule bg-surface p-5">
-              <p className="text-[13px] leading-relaxed text-ink-soft">
-                Non ci sono ancora informazioni da mostrare.
-              </p>
-            </div>
+            <EmptyState
+              title="Il profilo è ancora vuoto"
+              description="Carica il CV in PDF: estraiamo ruoli, competenze, lingue e formazione. Da lì parte la prima ricerca e il punteggio di affinità."
+              action={
+                <Link to="/benvenuto" className={buttonClass()}>
+                  Carica il CV
+                </Link>
+              }
+            />
           ) : null}
 
           <FactGroup title="Esperienza" facts={facts.filter((fact) => fact.kind === "experience")} />

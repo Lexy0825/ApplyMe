@@ -7,6 +7,7 @@ import { PasswordInput } from "../components/PasswordInput";
 import { Note } from "../components/Note";
 import { useAuth } from "../lib/auth";
 import { fetchCaptcha, type CaptchaChallenge } from "../lib/authClient";
+import { LEGAL_VERSION } from "../lib/legal";
 import { savePendingSignup } from "../lib/pendingSignup";
 
 export default function Iscriviti() {
@@ -16,6 +17,7 @@ export default function Iscriviti() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [cookieConsent, setCookieConsent] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
@@ -58,6 +60,10 @@ export default function Iscriviti() {
       setError("Le password non coincidono.");
       return;
     }
+    if (!termsAccepted) {
+      setError("Devi accettare i Termini e l'Informativa privacy per creare un account.");
+      return;
+    }
     if (!cookieConsent) {
       setError("Devi accettare i cookie necessari per creare un account.");
       return;
@@ -79,6 +85,8 @@ export default function Iscriviti() {
         fullName: fullName.trim(),
         marketingConsent,
         cookieConsent,
+        termsAccepted,
+        termsVersion: LEGAL_VERSION,
         captchaToken: captcha.token,
         captchaAnswer: captchaAnswer.trim(),
       });
@@ -133,6 +141,7 @@ export default function Iscriviti() {
         <Field label="Email" htmlFor="signup-email">
           <input
             id="signup-email"
+            data-testid="signup-email"
             type="email"
             autoComplete="email"
             required
@@ -175,6 +184,45 @@ export default function Iscriviti() {
             <input
               type="checkbox"
               required
+              checked={termsAccepted}
+              onChange={(event) => setTermsAccepted(event.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-pop"
+            />
+            <span>
+              <strong className="font-semibold text-ink">
+                Accetto i Termini di servizio e l&apos;Informativa privacy
+              </strong>{" "}
+              (<a className="underline underline-offset-4" href="/termini">
+                Termini
+              </a>
+              ,{" "}
+              <a className="underline underline-offset-4" href="/privacy">
+                Privacy
+              </a>
+              ). È obbligatorio per creare l&apos;account.
+            </span>
+          </label>
+
+          <p className="mt-3 rounded-lg bg-paper/80 px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
+            <strong className="font-semibold text-ink">Come vengono trattati CV e lettere.</strong>{" "}
+            Il testo del CV viene inviato a un provider di modelli linguistici esterno per tre
+            operazioni: estrazione del profilo, adattamento del CV all&apos;annuncio e stesura
+            della lettera. Non inviamo il tuo nome, la tua email o identificativi di account. Ogni
+            risultato resta una proposta finché non lo approvi. Dettagli in{" "}
+            <a className="underline underline-offset-4" href="/privacy">
+              Privacy
+            </a>{" "}
+            e{" "}
+            <a className="underline underline-offset-4" href="/ai-act">
+              Trasparenza AI
+            </a>
+            .
+          </p>
+
+          <label className="mt-3 flex items-start gap-3 text-[12px] leading-relaxed text-ink-soft">
+            <input
+              type="checkbox"
+              required
               checked={cookieConsent}
               onChange={(event) => setCookieConsent(event.target.checked)}
               className="mt-0.5 size-4 shrink-0 accent-pop"
@@ -202,12 +250,11 @@ export default function Iscriviti() {
             </span>
           </label>
 
+
+
           <p className="mt-3 text-[11.5px] leading-relaxed text-ink-soft">
-            Creando l&apos;account dichiari di avere almeno 18 anni e di accettare i{" "}
-            <a className="underline underline-offset-4" href="/termini">termini di servizio</a> e
-            l&apos;<a className="underline underline-offset-4" href="/privacy">informativa privacy</a>.
-            Il trattamento dei dati con intelligenza artificiale è descritto in{" "}
-            <a className="underline underline-offset-4" href="/ai-act">Trasparenza AI</a>.
+            Creando l&apos;account dichiari di avere almeno 18 anni. La casella marketing è
+            facoltativa, non preselezionata e non condiziona la creazione dell&apos;account.
           </p>
 
           <div className="mt-4 border-t border-rule pt-3">
@@ -251,6 +298,7 @@ export default function Iscriviti() {
           type="submit"
           className="w-full"
           disabled={submitting || captchaLoading || !captcha}
+          data-testid="signup-submit"
         >
           {submitting ? "Invio del link…" : "Crea account"}
         </Button>

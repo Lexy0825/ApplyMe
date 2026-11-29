@@ -112,3 +112,58 @@ In produzione impostare `VITE_API_BASE_URL` all'origine del backend (e configura
 - **PDF Agent:** il caricamento e il parsing PDF creano una versione CV; l'esportazione PDF non è ancora collegata.
 - **Fonti:** la ricerca usa gli adapter configurati nel backend; in caso di errore mostra un messaggio senza sostituire i risultati.
 - **Candidature:** l'invio via email parte solo dopo l'approvazione di CV e lettera e richiede SMTP configurato nel backend.
+
+## Test end-to-end (Playwright)
+
+Coprono un percorso vero contro il backend locale: accesso, upload del CV,
+ricerca, adattamento del CV, lettera e invio con il dialogo di conferma. In più
+controllano con axe le pagine principali e salvano screenshot a 360 px. Non c'è
+un workflow CI: sono comandi manuali.
+
+```bash
+cd frontend
+npm install
+npm run e2e:install     # scarica Chromium per Playwright
+```
+
+Servono quattro pezzi accesi (in terminali diversi):
+
+```bash
+# 1. Supabase locale con le migrazioni applicate
+supabase start
+
+# 2. Un utente di test già confermato (la registrazione vera richiede il clic
+#    sul link ricevuto per email, che in un test non possiamo ricevere)
+cd frontend
+SUPABASE_URL=http://127.0.0.1:54321 \
+SUPABASE_SERVICE_ROLE_KEY=<service role key locale> \
+npm run e2e:user        # crea e2e@applyme.test / applyme-e2e-password
+
+# 3. Sink SMTP che salva le mail in .e2e-mail/ invece di spedirle
+cd ..
+python backend/scripts/dev_smtp_sink.py --port 1025 --out .e2e-mail
+
+# 4. Backend con provider LLM finto e mail verso il sink
+cd backend
+APP_ENV=local LLM_PROVIDER=fake \
+MAIL_HOST=127.0.0.1 MAIL_PORT=1025 MAIL_FROM=applyme@example.test \
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Poi:
+
+```bash
+cd frontend
+npm run e2e
+```
+
+- `E2E_EMAIL` / `E2E_PASSWORD` cambiano le credenziali usate dal test.
+- `E2E_NO_WEB_SERVER=1` evita che Playwright avvii un secondo Vite: utile se il
+  dev server è già su `http://127.0.0.1:5173`.
+- Report HTML in `frontend/e2e/report`, trace e screenshot dei fallimenti in
+  `frontend/e2e/test-results` (entrambi in `.gitignore`).
+- Gli screenshot a 360 px di landing, accesso e ricerca finiscono in
+  `frontend/e2e/screenshots`.
+
+Le asserzioni aspettano gli stati asincroni con `expect(...).toBeVisible()` e
+`page.waitForResponse()`: nessun `waitForTimeout`.

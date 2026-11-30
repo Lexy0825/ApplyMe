@@ -204,8 +204,8 @@ export default function Prezzi() {
                   return (
                     <tr key={kind}>
                       <td className="text-ink">{USAGE_LABELS[kind]}</td>
-                      <td>{item.limit}</td>
-                      <td>{item.daily_limit > 0 && item.daily_limit < item.limit ? item.daily_limit : "—"}</td>
+                      <td>{item.limit > 0 ? item.limit : "nessun tetto"}</td>
+                      <td>{item.daily_limit > 0 ? item.daily_limit : "—"}</td>
                     </tr>
                   );
                 })}
@@ -257,7 +257,9 @@ export default function Prezzi() {
         {usage
           ? ` Contatori letti ora dal tuo account: ${USAGE_KINDS.map((kind) => {
               const item = findUsage(usage, kind);
-              return item ? `${item.used}/${item.limit} ${usageNoun(kind, item.limit)}` : null;
+              return item
+                ? `${item.used}/${item.limit > 0 ? item.limit : "∞"} ${usageNoun(kind, item.limit || item.used)}`
+                : null;
             })
               .filter(Boolean)
               .join(", ")}.`

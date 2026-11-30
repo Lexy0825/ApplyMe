@@ -317,7 +317,9 @@ class FakeRpc:
                     "resets_at": resets_at,
                     "event_id": row["id"],
                 }
-        if len(existing) >= monthly_limit or len(existing) >= daily_limit:
+        over_monthly = monthly_limit > 0 and len(existing) >= monthly_limit
+        over_daily = daily_limit > 0 and len(existing) >= daily_limit
+        if over_monthly or over_daily:
             return {
                 "allowed": False,
                 "used": len(existing),

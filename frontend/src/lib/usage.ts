@@ -60,6 +60,31 @@ export function remaining(item: UsageItem): number {
   return Math.max(0, item.limit - item.used);
 }
 
+/**
+ * Ricerca e invio sono gratuiti: non hanno un tetto mensile legato al piano,
+ * solo il tetto giornaliero anti-abuso. Il resto usa i crediti/quote mensili.
+ */
+export function isDailyLimited(kind: UsageKind): boolean {
+  return kind === "search" || kind === "send";
+}
+
+export function dailyRemaining(item: UsageItem): number {
+  return Math.max(0, item.daily_limit - item.daily_used);
+}
+
+/** true/false: se l'operazione può partire secondo i limiti correnti. */
+export function usageAllowsKind(
+  usage: UsageResponse | null | undefined,
+  kind: UsageKind,
+): boolean {
+  const item = findUsage(usage, kind);
+  if (!item) return true;
+  if (isDailyLimited(kind)) {
+    return item.daily_limit <= 0 || dailyRemaining(item) > 0;
+  }
+  return remaining(item) > 0;
+}
+
 const dateFormat = new Intl.DateTimeFormat("it-IT", {
   day: "numeric",
   month: "long",
@@ -83,6 +108,12 @@ export function usageSummary(item: UsageItem, resetsAt?: string): string {
 
 /** Messaggio quando il limite è raggiunto: spiega perché e quando riparte. */
 export function limitReachedMessage(kind: UsageKind, item: UsageItem, resetsAt?: string): string {
+  if (isDailyLimited(kind)) {
+    return `Hai raggiunto il limite giornaliero di ${item.daily_limit} ${usageNoun(
+      kind,
+      item.daily_limit,
+    )}. Il contatore riparte domani: ricerca e invio restano gratuiti.`;
+  }
   const reset = formatResetDate(resetsAt);
   const when = reset ? ` Il contatore si azzera il ${reset}.` : "";
   return `Hai raggiunto il limite di ${item.limit} ${usageNoun(kind, item.limit)} previsto per la beta gratuita.${when}`;

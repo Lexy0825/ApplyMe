@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:pages": "tsc --noEmit && vite build --mode gh-pages",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/safety.test.mjs tests/tour.test.mjs",
+    "test": "node --test tests/safety.test.mjs tests/tour.test.mjs tests/usage.test.mjs",
     "preview": "vite preview",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium",

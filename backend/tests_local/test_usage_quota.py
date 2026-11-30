@@ -120,8 +120,11 @@ def test_usage_lists_every_kind_with_the_beta_limits(seeded, rsa_private_pem) ->
     assert items["tailoring"]["limit"] == 20
     assert items["tailoring"]["daily_limit"] == 10
     assert items["profile"]["limit"] == 5
-    assert items["search"]["limit"] == 200
-    assert items["send"]["limit"] == 30
+    # Search and send are free: no monthly ceiling, only a daily anti-abuse cap.
+    assert items["search"]["limit"] == 0
+    assert items["search"]["daily_limit"] == 200
+    assert items["send"]["limit"] == 0
+    assert items["send"]["daily_limit"] == 10
 
 
 def test_a_tailoring_consumes_one_use(seeded, rsa_private_pem) -> None:
@@ -219,3 +222,27 @@ def test_usage_requires_authentication(seeded) -> None:
     client = seeded()
 
     assert client.get("/v1/usage").status_code == 401
+
+
+def test_a_zero_monthly_limit_means_no_monthly_cap() -> None:
+    from app.config import Settings
+    from app.core import errors, quota
+
+    db = FakeSupabase()
+    settings = Settings(
+        app_env="test",
+        quota_monthly_search=0,
+        quota_daily_search=2,
+    )
+
+    quota.consume(db, user_id=USER_ID, kind="search", settings=settings)
+    quota.consume(db, user_id=USER_ID, kind="search", settings=settings)
+
+    with pytest.raises(errors.ApiError) as refused:
+        quota.consume(db, user_id=USER_ID, kind="search", settings=settings)
+
+    assert refused.value.status_code == 429
+    assert refused.value.code == "quota_exceeded"
+    assert refused.value.details["kind"] == "search"
+    assert refused.value.details["limit"] == 2
+    assert refused.value.details["used"] == 2

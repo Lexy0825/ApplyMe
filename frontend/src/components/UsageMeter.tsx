@@ -5,8 +5,11 @@ import {
   USAGE_LABELS,
   findUsage,
   formatResetDate,
+  dailyRemaining,
+  isDailyLimited,
   limitReachedMessage,
   remaining,
+  usageAllowsKind,
   usageNoun,
   type UsageItem,
   type UsageKind,
@@ -97,10 +100,18 @@ export function UsagePanel({
           {USAGE_KINDS.map((kind) => {
             const item = findUsage(usage, kind);
             if (!item) return null;
+            const daily = isDailyLimited(kind);
+            const shown = daily
+              ? { ...item, used: item.daily_used, limit: item.daily_limit }
+              : item;
             return (
               <div key={kind}>
-                <UsageBar item={item} label={USAGE_LABELS[kind]} />
-                {item.daily_limit > 0 && item.daily_limit < item.limit ? (
+                <UsageBar item={shown} label={daily ? `${USAGE_LABELS[kind]} (oggi)` : USAGE_LABELS[kind]} />
+                {daily ? (
+                  <p className="mt-1 text-[11.5px] text-ink-soft">
+                    Limite anti-abuso giornaliero: ricerca e invio non consumano crediti.
+                  </p>
+                ) : item.daily_limit > 0 && item.daily_limit < item.limit ? (
                   <p className="mt-1 text-[11.5px] text-ink-soft">
                     Al giorno: {item.daily_used}/{item.daily_limit}
                   </p>
@@ -124,18 +135,22 @@ export function UsageHint({
 }) {
   const item = findUsage(usage, kind);
   if (!item) return null;
-  const left = remaining(item);
+  const daily = isDailyLimited(kind);
+  const left = daily ? dailyRemaining(item) : remaining(item);
   const reset = formatResetDate(usage?.period.resets_at);
   return (
     <p className="text-[12px] text-ink-soft" data-testid={`usage-hint-${kind}`}>
       {left > 0 ? (
         <>
           Ti restano <strong className="font-semibold text-ink">{left}</strong>{" "}
-          {usageNoun(kind, left)} questo mese
-          {reset ? ` · si azzera il ${reset}` : ""}.
+          {usageNoun(kind, left)} {daily ? "oggi" : "questo mese"}
+          {!daily && reset ? ` · si azzera il ${reset}` : ""}.
         </>
       ) : (
-        <>Nessun utilizzo disponibile{reset ? ` fino al ${reset}` : ""}.</>
+        <>
+          Nessun utilizzo disponibile{daily ? " fino a domani" : ""}
+          {!daily && reset ? ` fino al ${reset}` : ""}.
+        </>
       )}
     </p>
   );
@@ -160,7 +175,5 @@ export function UsageBlockedNote({
 
 /** true/false: se l'operazione può partire secondo le quote. */
 export function usageAllows(usage: UsageResponse | null | undefined, kind: UsageKind): boolean {
-  const item = findUsage(usage, kind);
-  if (!item) return true;
-  return remaining(item) > 0;
+  return usageAllowsKind(usage, kind);
 }

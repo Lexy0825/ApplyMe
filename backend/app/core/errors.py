@@ -106,7 +106,7 @@ def quota_exceeded(
     """The plan for this kind is exhausted: the caller must wait for the reset."""
     reached_daily = daily_limit > 0 and daily_used >= daily_limit
     message = (
-        f"Limite giornaliero raggiunto per {kind}: riprova domani o passa a un piano superiore."
+        f"Limite giornaliero raggiunto per {kind}: riprova domani."
         if reached_daily
         else f"Limite mensile raggiunto per {kind}: si azzera il primo del mese."
     )

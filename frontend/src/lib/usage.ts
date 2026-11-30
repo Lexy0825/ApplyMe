@@ -17,9 +17,18 @@ export interface UsagePeriod {
   resets_at: string;
 }
 
+/** Pool mensile di crediti AI condiviso da tailoring e lettera. */
+export interface UsageCredits {
+  used: number;
+  limit: number;
+  resets_at: string;
+}
+
 export interface UsageResponse {
   plan: string;
   period: UsagePeriod;
+  /** Assente solo con un backend precedente ai crediti: in quel caso non blocca. */
+  credits?: UsageCredits;
   items: UsageItem[];
 }
 
@@ -72,6 +81,20 @@ export function dailyRemaining(item: UsageItem): number {
   return Math.max(0, item.daily_limit - item.daily_used);
 }
 
+/** Tailoring e lettera consumano lo stesso pool di crediti AI. */
+export function isCreditKind(kind: UsageKind): boolean {
+  return kind === "tailoring" || kind === "letter";
+}
+
+/** Crediti residui, o null se il backend non li espone ancora. */
+export function creditsRemaining(
+  usage: UsageResponse | null | undefined,
+): number | null {
+  const credits = usage?.credits;
+  if (!credits) return null;
+  return Math.max(0, credits.limit - credits.used);
+}
+
 /** true/false: se l'operazione può partire secondo i limiti correnti. */
 export function usageAllowsKind(
   usage: UsageResponse | null | undefined,
@@ -79,6 +102,10 @@ export function usageAllowsKind(
 ): boolean {
   const item = findUsage(usage, kind);
   if (!item) return true;
+  if (isCreditKind(kind)) {
+    const left = creditsRemaining(usage);
+    return left === null || left > 0;
+  }
   if (isDailyLimited(kind)) {
     return item.daily_limit <= 0 || dailyRemaining(item) > 0;
   }
@@ -108,6 +135,12 @@ export function usageSummary(item: UsageItem, resetsAt?: string): string {
 
 /** Messaggio quando il limite è raggiunto: spiega perché e quando riparte. */
 export function limitReachedMessage(kind: UsageKind, item: UsageItem, resetsAt?: string): string {
+  if (isCreditKind(kind)) {
+    const reset = formatResetDate(resetsAt);
+    return `Hai finito i crediti AI di questo mese. Si azzerano il 1° del mese${
+      reset ? ` (${reset})` : ""
+    }. Ricerca e invio restano gratuiti.`;
+  }
   if (isDailyLimited(kind)) {
     return `Hai raggiunto il limite giornaliero di ${item.daily_limit} ${usageNoun(
       kind,

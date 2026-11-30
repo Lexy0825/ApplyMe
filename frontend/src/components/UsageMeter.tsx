@@ -5,7 +5,9 @@ import {
   USAGE_LABELS,
   findUsage,
   formatResetDate,
+  creditsRemaining,
   dailyRemaining,
+  isCreditKind,
   isDailyLimited,
   limitReachedMessage,
   remaining,
@@ -96,8 +98,30 @@ export function UsagePanel({
       ) : null}
 
       {usage ? (
-        <div className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
-          {USAGE_KINDS.map((kind) => {
+        <div className="mt-5 space-y-5">
+          {usage.credits ? (
+            <div data-testid="usage-credits">
+              <UsageBar
+                item={{
+                  kind: "tailoring",
+                  used: usage.credits.used,
+                  limit: usage.credits.limit,
+                  daily_used: 0,
+                  daily_limit: 0,
+                }}
+                label="Crediti AI (tailoring e lettera)"
+              />
+              <p className="mt-1 text-[11.5px] text-ink-soft">
+                {usage.credits.used} di {usage.credits.limit} usati
+                {formatResetDate(usage.credits.resets_at)
+                  ? ` · si azzerano il ${formatResetDate(usage.credits.resets_at)}`
+                  : ""}
+                .
+              </p>
+            </div>
+          ) : null}
+          <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+          {USAGE_KINDS.filter((kind) => !isCreditKind(kind)).map((kind) => {
             const item = findUsage(usage, kind);
             if (!item) return null;
             const daily = isDailyLimited(kind);
@@ -119,6 +143,7 @@ export function UsagePanel({
               </div>
             );
           })}
+          </div>
         </div>
       ) : null}
     </section>
@@ -133,6 +158,26 @@ export function UsageHint({
   usage: UsageResponse | null | undefined;
   kind: UsageKind;
 }) {
+  if (isCreditKind(kind)) {
+    const left = creditsRemaining(usage);
+    if (left === null) return null;
+    const reset = formatResetDate(usage?.credits?.resets_at ?? usage?.period.resets_at);
+    return (
+      <p className="text-[12px] text-ink-soft" data-testid={`usage-hint-${kind}`}>
+        {left > 0 ? (
+          <>
+            Ti restano <strong className="font-semibold text-ink">{left}</strong> crediti AI
+            questo mese{reset ? ` · si azzerano il ${reset}` : ""}.
+          </>
+        ) : (
+          <>
+            Nessun credito AI disponibile{reset ? ` fino al ${reset}` : ""}. Ricerca e
+            invio restano gratuiti.
+          </>
+        )}
+      </p>
+    );
+  }
   const item = findUsage(usage, kind);
   if (!item) return null;
   const daily = isDailyLimited(kind);

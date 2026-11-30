@@ -6,6 +6,7 @@ import { FeedbackButton } from "../components/FeedbackButton";
 import { Note } from "../components/Note";
 import { PageHeader } from "../components/PageHeader";
 import { RateLimitNote } from "../components/RateLimitNote";
+import { ComingSoonTools } from "../components/ComingSoon";
 import { UsagePanel } from "../components/UsageMeter";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -151,6 +152,7 @@ export default function Impostazioni() {
 
         <section aria-labelledby="usage-title-wrapper" className="border-b border-rule pb-8">
           <UsagePanel usage={usage.data} loading={usage.loading} error={usage.error} />
+          <ComingSoonTools className="mt-5" />
         </section>
 
         <section aria-labelledby="privacy-title">

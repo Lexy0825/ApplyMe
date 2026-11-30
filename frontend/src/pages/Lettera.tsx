@@ -8,6 +8,7 @@ import { FeedbackButton } from "../components/FeedbackButton";
 import { Note } from "../components/Note";
 import { RateLimitNote } from "../components/RateLimitNote";
 import { SendDialog, type SendDraft } from "../components/SendDialog";
+import { ComingSoonTools } from "../components/ComingSoon";
 import { UsageBlockedNote, UsageHint, usageAllows } from "../components/UsageMeter";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonBlock } from "../components/Skeleton";
@@ -282,6 +283,8 @@ export default function Lettera() {
         <div className="mt-4">
           <UsageBlockedNote usage={usage} kind="letter" />
         </div>
+
+        <ComingSoonTools className="mt-4" />
         {actionError ? (
           <div className="mt-4">
             <Note tone="error" title="Generazione non riuscita">

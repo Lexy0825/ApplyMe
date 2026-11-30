@@ -10,6 +10,7 @@ import { RateLimitNote } from "../components/RateLimitNote";
 import { PageHeader } from "../components/PageHeader";
 import { SkeletonBlock } from "../components/Skeleton";
 import { StepFlow } from "../components/StepFlow";
+import { ComingSoonTools } from "../components/ComingSoon";
 import { UsageBlockedNote, UsageHint, usageAllows } from "../components/UsageMeter";
 import { api } from "../lib/api";
 import { useAppState } from "../lib/appState";
@@ -256,6 +257,8 @@ function TailoringWorkspace({
       <div className="mt-4">
         <UsageBlockedNote usage={usage} kind="tailoring" />
       </div>
+
+      <ComingSoonTools className="mt-4" />
 
       {generationError ? (
         <div className="mt-4 space-y-3">

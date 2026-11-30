@@ -1,6 +1,7 @@
 import { Check, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/Badge";
+import { ComingSoonTools } from "../components/ComingSoon";
 import { buttonClass } from "../components/Button";
 import { LegalPage } from "../components/LegalPage";
 import { WaitlistForm } from "../components/WaitlistForm";
@@ -230,6 +231,14 @@ export default function Prezzi() {
           <li key={point}>{point}</li>
         ))}
       </ul>
+
+      <h2>In arrivo</h2>
+      <p>
+        Colloquio simulato in testo, coach stipendio e analisi del portfolio non sono
+        ancora disponibili: non hanno una data, non si possono attivare e non consumano
+        crediti finché non arrivano.
+      </p>
+      <ComingSoonTools className="mt-3" />
 
       <WaitlistForm />
 

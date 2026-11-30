@@ -1,4 +1,5 @@
 import {
+  Building2,
   ClipboardList,
   FileText,
   Menu,
@@ -31,6 +32,7 @@ const navItems: NavItem[] = [
   { to: "/applicazioni", label: "Applicazioni", icon: ClipboardList },
   { to: "/impostazioni", label: "Impostazioni", icon: SlidersHorizontal },
   { to: "/prezzi", label: "Prezzi e limiti", icon: Tag },
+  { to: "/business", label: "Enti e scuole", icon: Building2 },
 ];
 
 function Account({ onDone }: { onDone?: () => void }) {
@@ -191,6 +193,11 @@ export function AppShell() {
                 <li>
                   <Link to="/prezzi" className="text-ink-soft underline underline-offset-4 hover:text-ink">
                     Prezzi e limiti
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/business" className="text-ink-soft underline underline-offset-4 hover:text-ink">
+                    Enti e scuole
                   </Link>
                 </li>
                 <li>

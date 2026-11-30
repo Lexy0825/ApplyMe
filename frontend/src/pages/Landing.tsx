@@ -24,6 +24,7 @@ const steps = [
 
 const legalLinks = [
   { to: "/prezzi", label: "Prezzi" },
+  { to: "/business", label: "Enti e scuole" },
   { to: "/privacy", label: "Privacy" },
   { to: "/termini", label: "Termini" },
   { to: "/cookie", label: "Cookie" },

@@ -58,6 +58,16 @@ export default function Privacy() {
         importo, valuta, stato e ultime quattro cifre. I dati fiscali necessari alla
         fatturazione sono conservati per legge.
       </p>
+      <h3>Richieste di enti e scuole</h3>
+      <p>
+        Se un ente compila il modulo &quot;Richiedi una demo&quot; conserviamo il nome
+        dell&apos;ente, il tipo di ente, il ruolo della persona che scrive, l&apos;email di
+        lavoro, il numero di utenti da attivare, gli estremi dell&apos;autorizzazione (solo
+        per le agenzie per il lavoro), il messaggio, il consenso e la data. Non chiediamo e
+        non vogliamo dati di studenti o candidati in quel modulo. Base giuridica: consenso e
+        interesse legittimo a rispondere alla richiesta. Conservazione:{" "}
+        <strong>[DA COMPILARE: durata, es. 24 mesi]</strong>.
+      </p>
       <h3>Dati tecnici</h3>
       <p>
         Indirizzo IP, identificativo di richiesta, tipo di browser, pagine richieste ed

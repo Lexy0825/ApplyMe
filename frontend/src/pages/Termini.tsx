@@ -48,15 +48,14 @@ export default function Termini() {
           prezzi per i consumatori saranno comprensivi di IVA.
         </li>
         <li>
-          Il <strong>Pass 30 giorni</strong> è un acquisto singolo: non si rinnova
-          automaticamente e non richiede disdetta.
+          Il <strong>Pacchetto</strong> e il <strong>Pass 30 giorni</strong> sono acquisti
+          singoli: non si rinnovano automaticamente e non richiedono disdetta.
         </li>
         <li>
-          Il piano <strong>Pro</strong> (mensile o annuale) si rinnova automaticamente salvo
-          disdetta; la disdetta si effettua dalle impostazioni dell&apos;account o scrivendo a{" "}
-          <strong>[DA COMPILARE: email assistenza]</strong> e ha effetto dalla
-          scadenza del periodo in corso. Non sono previsti rimborsi per periodi già fruiti,
-          fatti salvi i diritti inderogabili del consumatore.
+          Per enti e scuole valgono le licenze descritte su{" "}
+          <Link to="/business">/business</Link>, prezzate per utenti attivi con licenza. Le
+          licenze danno accesso al software: ApplyMe non fornisce candidati, contatti o
+          shortlist alle aziende, e gli enti non ricevono CV individuali senza consenso.
         </li>
         <li>
           I pagamenti sono elaborati da un fornitore di pagamenti terzo; non conserviamo i dati

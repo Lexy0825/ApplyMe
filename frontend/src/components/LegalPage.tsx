@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 const links = [
   { to: "/prezzi", label: "Prezzi" },
+  { to: "/business", label: "Enti e scuole" },
   { to: "/privacy", label: "Privacy" },
   { to: "/cookie", label: "Cookie" },
   { to: "/termini", label: "Termini" },

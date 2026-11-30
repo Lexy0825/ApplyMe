@@ -1,8 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { CookieBanner } from "./components/CookieBanner";
-import { EmptyState } from "./components/EmptyState";
 import { TourHost } from "./components/TourHost";
 import { useAuth } from "./lib/auth";
 
@@ -17,32 +16,17 @@ const Impostazioni = lazy(() => import("./pages/Impostazioni"));
 const Iscriviti = lazy(() => import("./pages/Iscriviti"));
 const Landing = lazy(() => import("./pages/Landing"));
 const Lettera = lazy(() => import("./pages/Lettera"));
+const NonTrovata = lazy(() => import("./pages/NonTrovata"));
 const Profilo = lazy(() => import("./pages/Profilo"));
 const Ricerca = lazy(() => import("./pages/Ricerca"));
 const Tailoring = lazy(() => import("./pages/Tailoring"));
 
-// Pagine pubbliche: prezzi e documenti legali (GDPR, cookie, AI Act).
+// Pagine pubbliche: prezzi e documenti legali (privacy, cookie, AI Act).
 const Prezzi = lazy(() => import("./pages/Prezzi"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Cookie = lazy(() => import("./pages/Cookie"));
 const Termini = lazy(() => import("./pages/Termini"));
 const AiAct = lazy(() => import("./pages/AiAct"));
-
-// La build pubblicata su Pages non ha un backend: senza VITE_API_BASE_URL le
-// pagine usano i dati demo, e questo banner lo dice invece di fingere.
-const DEMO_PREVIEW = import.meta.env.PROD && !import.meta.env.VITE_API_BASE_URL;
-
-function DemoBanner() {
-  if (!DEMO_PREVIEW) return null;
-  return (
-    <div
-      className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900"
-      role="status"
-    >
-      Anteprima demo — dati di esempio, nessun backend collegato a questa build.
-    </div>
-  );
-}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session } = useAuth();
@@ -62,7 +46,6 @@ function RouteFallback() {
 export default function App() {
   return (
     <>
-      <DemoBanner />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route index element={<Landing />} />
@@ -98,24 +81,9 @@ export default function App() {
             <Route path="lettera/:jobId" element={<Lettera />} />
             <Route path="applicazioni" element={<Applicazioni />} />
             <Route path="impostazioni" element={<Impostazioni />} />
-            <Route
-              path="*"
-              element={
-                <EmptyState
-                  title="Pagina non trovata"
-                  description="Controlla l’indirizzo oppure torna al tuo profilo."
-                  action={
-                    <Link
-                      to="/profilo"
-                      className="inline-flex h-10 items-center justify-center rounded-lg bg-pop px-4 text-sm font-semibold text-white"
-                    >
-                      Torna al profilo
-                    </Link>
-                  }
-                />
-              }
-            />
           </Route>
+          {/* 404 pubblica: stessa pagina per utenti autenticati e visitatori. */}
+          <Route path="*" element={<NonTrovata />} />
         </Routes>
       </Suspense>
       <CookieBanner />

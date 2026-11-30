@@ -128,6 +128,8 @@ export async function signupRequest(payload: {
   fullName: string;
   marketingConsent: boolean;
   cookieConsent: boolean;
+  termsAccepted: boolean;
+  termsVersion: string;
   captchaToken: string;
   captchaAnswer: string;
 }): Promise<SignupPending> {
@@ -139,6 +141,8 @@ export async function signupRequest(payload: {
       full_name: payload.fullName,
       marketing_consent: payload.marketingConsent,
       cookie_consent: payload.cookieConsent,
+      terms_accepted: payload.termsAccepted,
+      terms_version: payload.termsVersion,
       captcha_token: payload.captchaToken,
       captcha_answer: payload.captchaAnswer,
     }),

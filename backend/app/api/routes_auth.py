@@ -62,6 +62,11 @@ def signup(
             "Devi accettare i cookie necessari per creare un account.",
             code=errors.VALIDATION_ERROR,
         )
+    if not payload.terms_accepted:
+        raise errors.bad_request(
+            "Devi accettare i Termini e l'Informativa privacy per creare un account.",
+            code=errors.VALIDATION_ERROR,
+        )
     verify_captcha(settings, payload.captcha_token, payload.captcha_answer)
     return SupabaseAuthService(settings, db).sign_up(payload)
 

@@ -1,6 +1,7 @@
-import { Bookmark, BookmarkCheck } from "lucide-react";
+import { Bookmark, BookmarkCheck, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { relativeDate, workModeLabel } from "../lib/format";
+import { safeExternalUrl } from "../lib/safety";
 import type { Job } from "../types";
 import { Fascicolo } from "./Fascicolo";
 import { JobTags } from "./JobTags";
@@ -43,6 +44,23 @@ export function JobRow({
           <div className="mt-3">
             <SalaryDisplay salary={job.salary} />
           </div>
+
+          {/* Attribuzione della fonte, con il link all'annuncio originale. */}
+          <p className="mt-3 text-[12px] text-ink-soft">
+            {safeExternalUrl(job.sourceUrl) ? (
+              <a
+                href={safeExternalUrl(job.sourceUrl) ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
+              >
+                Fonte: {job.source}
+                <ExternalLink size={12} aria-hidden />
+              </a>
+            ) : (
+              <>Fonte: {job.source}</>
+            )}
+          </p>
         </div>
 
         <button

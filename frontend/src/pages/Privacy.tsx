@@ -4,7 +4,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Informativa privacy"
-      updated="18 novembre 2026"
+      updated="28 novembre 2026"
       intro={
         <>
           ApplyMe tratta dati che riguardano la tua vita professionale: CV, esperienze,
@@ -15,9 +15,9 @@ export default function Privacy() {
     >
       <h2>1. Titolare del trattamento</h2>
       <p>
-        Titolare: <strong>[Ragione sociale]</strong>, <strong>[indirizzo]</strong>, P.IVA{" "}
-        <strong>[numero]</strong>. Referente privacy:{" "}
-        <a href="mailto:privacy@example.com">privacy@example.com</a>. Non è stato nominato un
+        Titolare: <strong>[DA COMPILARE: ragione sociale]</strong>,{" "}
+        <strong>[DA COMPILARE: indirizzo]</strong>, P.IVA <strong>[DA COMPILARE]</strong>.
+        Referente privacy: <strong>[DA COMPILARE: email privacy]</strong>. Non è stato nominato un
         Responsabile della protezione dei dati (DPO) perché non ricorrono i presupposti
         dell&apos;art. 37 GDPR; la casella sopra è presidiata dal titolare.
       </p>
@@ -54,7 +54,7 @@ export default function Privacy() {
       <h3>Dati di pagamento</h3>
       <p>
         Non vediamo né conserviamo il numero della carta. Il pagamento è gestito da{" "}
-        <strong>[Stripe]</strong>, che ci restituisce solo identificativi di transazione,
+        <strong>[DA COMPILARE: fornitore pagamenti]</strong>, che ci restituisce solo identificativi di transazione,
         importo, valuta, stato e ultime quattro cifre. I dati fiscali necessari alla
         fatturazione sono conservati per legge.
       </p>
@@ -117,6 +117,17 @@ export default function Privacy() {
         candidatura viene inviata senza un tuo comando.
       </p>
       <p>
+        <strong>Il testo del CV viene inviato a un provider di modelli linguistici esterno</strong>{" "}
+        (Groq) per tre operazioni: <strong>estrazione del profilo</strong> dal documento,{" "}
+        <strong>adattamento del CV</strong> all&apos;annuncio scelto e <strong>stesura della
+        lettera</strong> di presentazione. Insieme al testo del CV inviamo il titolo e i requisiti
+        dell&apos;annuncio. Non inviamo il tuo nome, il tuo indirizzo email, i tuoi contatti o
+        identificativi di account. Questa è l&apos;unica finalità per cui il testo lascia i nostri
+        sistemi; il provider non è autorizzato a usarlo per addestrare i propri modelli secondo i
+        propri termini di servizio. Se non vuoi che il CV sia trattato in questo modo, non usare le
+        funzioni di estrazione profilo, adattamento e lettera.
+      </p>
+      <p>
         Non usiamo processi decisionali automatizzati che producano effetti giuridici o
         incidano in modo significativo sulla tua persona ai sensi dell&apos;art. 22 GDPR.
         Dettagli tecnici in <a href="/ai-act">Trasparenza AI</a>.
@@ -153,12 +164,12 @@ export default function Privacy() {
             <td>Dati di pagamento e fiscali</td>
           </tr>
           <tr>
-            <td>[Fornitore email]</td>
+            <td>[DA COMPILARE: fornitore email]</td>
             <td>Email transazionali (conferma account, notifiche)</td>
             <td>Email, nome, stato degli invii</td>
           </tr>
           <tr>
-            <td>[Hosting]</td>
+            <td>[DA COMPILARE: hosting]</td>
             <td>Esecuzione dell&apos;API e dei servizi PDF</td>
             <td>Richieste HTTP e log tecnici redatti</td>
           </tr>

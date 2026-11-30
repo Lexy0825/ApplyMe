@@ -31,8 +31,21 @@ class SignupRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     marketing_consent: bool = False
     cookie_consent: bool
+    # Acceptance of Terms + Privacy is mandatory; the version identifies which
+    # published documents the user agreed to.
+    terms_accepted: bool = False
+    terms_version: str = Field(default="", max_length=40)
     captcha_token: str = Field(min_length=8, max_length=8192)
     captcha_answer: str = Field(min_length=1, max_length=16)
+
+    @model_validator(mode="after")
+    def validate_terms(self) -> SignupRequest:
+        if not self.terms_accepted:
+            raise ValueError("Devi accettare i Termini e l'Informativa privacy.")
+        self.terms_version = self.terms_version.strip()
+        if not self.terms_version:
+            raise ValueError("Versione dei documenti mancante.")
+        return self
 
     @field_validator("email")
     @classmethod

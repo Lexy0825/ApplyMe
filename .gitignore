@@ -35,3 +35,6 @@ frontend/e2e/report/
 frontend/e2e/test-results/
 frontend/e2e/screenshots/
 .e2e-mail/
+
+# Risultati Playwright generati alla radice del frontend
+frontend/test-results/

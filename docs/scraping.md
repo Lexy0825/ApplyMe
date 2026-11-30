@@ -100,6 +100,63 @@ Una fonte nuova richiede due cose, non una: l'adattatore in
 fallire solo i propri annunci: fa fallire l'intero passo di ricerca con
 «jobs references a record that does not exist or is not visible».
 
+## Termini delle fonti attive e attribuzione (verifica del 28 novembre 2026)
+
+Le fonti senza chiave sono quelle effettivamente attive nel default. Le note
+seguono quanto dichiarato dalle fonti stesse; vanno riverificate prima di un uso
+commerciale su larga scala.
+
+### Jobicy — attribuzione obbligatoria, uso commerciale ammesso
+
+- La API pubblica (`https://jobicy.com/api/jobs`) non richiede chiave né
+  approvazione per integrazioni normali, **anche commerciali**.
+- I termini chiedono di **creditare Jobicy come fonte originale** e di mantenere
+  un **link cliccabile all'annuncio** (`url` restituito); non si possono
+  presentare gli annunci come propri né rimuovere l'attribuzione.
+- Il feed pubblico copre **gli ultimi 7 giorni**; per i link di candidatura
+  diretti serve l'accesso commerciale con chiave, dove l'attribuzione non è
+  richiesta.
+- Frequenza: una passata automatica non più di una volta all'ora; gestire il
+  `429` con un retry differito.
+- Riferimenti: <https://jobicy.com/jobs-rss-feed> e
+  <https://jobicy.com/api/openapi.json>.
+- **Implementazione**: ogni annuncio conserva `url` e `source_id`; la lista
+  risultati e il dettaglio mostrano “Fonte: Jobicy” come link all'originale.
+
+### Remotive — link back e nome della fonte
+
+- La API gratuita richiede di **linkare l'annuncio originale e citare
+  Remotive**; gli annunci sono **ritardati di 24 ore** rispetto al portale.
+- I termini chiedono di **non ripubblicare** i risultati su Google Jobs o
+  LinkedIn e indicano un uso molto contenuto (ordine di **4 chiamate al
+giorno**); noi restiamo sotto questo limite con il token bucket e la cache per
+  ricerca.
+- **Uso commerciale**: l'API gratuita è pensata per integrazioni contenute; per
+  volumi commerciali Remotive indica una API privata a pagamento. Prima di un
+  lancio commerciale va verificato il contratto applicabile.
+- Riferimenti: <https://remotive.com/api/remote-jobs> e nota legale della fonte.
+- **Implementazione**: link all'originale in lista e nel dettaglio; la keyword
+  viene riverificata localmente perché la ricerca della fonte è larga.
+
+### inPA — REST pubblica, licenza da verificare
+
+- `https://www.inpa.gov.it/wp-json/wp/v2/posts` è la REST pubblica del portale
+  del reclutamento: nessuna chiave, `robots.txt` consente tutto tranne
+  `/wp-admin`.
+- Sono **concorsi pubblici**, non annunci aziendali: la UI lo dichiara.
+- **Non è stata trovata una licenza di riuso esplicita** per i contenuti: prima
+  di un uso commerciale va letta l'informativa del portale e, se serve,
+  chiesta autorizzazione. Stato: **[DA VERIFICARE]**.
+- **Implementazione**: link all'originale conservato e mostrato; nessun
+  contenuto riscritto presentato come nostro.
+
+### Regola comune nella UI
+
+Nessuna fonte `fixture_only` (Indeed, LinkedIn) e nessuna fonte `disabled`
+compare nella ricerca dell'utente: l'elenco dei filtri mostra solo le fonti che
+hanno davvero girato. Ogni risultato porta il nome della fonte e il link
+all'annuncio originale.
+
 ## Nota legale
 
 L'uso delle API pubbliche resta soggetto ai termini delle rispettive

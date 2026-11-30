@@ -17,6 +17,7 @@ from app.api import (
     routes_auth,
     routes_cv,
     routes_estimates,
+    routes_feedback,
     routes_jobs,
     routes_letters,
     routes_matches,

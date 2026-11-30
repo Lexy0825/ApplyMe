@@ -164,6 +164,23 @@ def export_my_data(
             for row in ApplicationRepository(client, uid).list_applications(limit=500)
         ],
         "runs": [run_out(row) for row in run_rows],
+        "feedback": [
+            {
+                "id": row.get("id"),
+                "page": row.get("page"),
+                "job_id": row.get("job_id"),
+                "message": row.get("message"),
+                "created_at": row.get("created_at"),
+            }
+            for row in (
+                client.table("user_feedback")
+                .select("id,page,job_id,message,created_at")
+                .eq("user_id", uid)
+                .execute()
+                .data
+                or []
+            )
+        ],
         "note": (
             "Le conversationi e i payload degli agenti contengono dati personali: "
             "trattali come tali."

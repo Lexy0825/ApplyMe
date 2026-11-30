@@ -4,7 +4,7 @@ export default function Cookie() {
   return (
     <LegalPage
       title="Cookie policy"
-      updated="18 novembre 2026"
+      updated="28 novembre 2026"
       intro={
         <>
           ApplyMe usa solo ciò che serve a farti restare connesso e a ricordare le tue scelte.
@@ -106,7 +106,7 @@ export default function Cookie() {
 
       <h2>6. Contatti</h2>
       <p>
-        Dubbi su cookie e tracciamento: <a href="mailto:privacy@example.com">privacy@example.com</a>.
+        Dubbi su cookie e tracciamento: <strong>[DA COMPILARE: email privacy]</strong>.
         Vedi anche l&apos;<a href="/privacy">informativa privacy</a>.
       </p>
     </LegalPage>

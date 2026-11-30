@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+const legalLinks = [
+  { to: "/privacy", label: "Privacy" },
+  { to: "/termini", label: "Termini" },
+  { to: "/cookie", label: "Cookie" },
+];
+
 export function AuthFrame({
   eyebrow,
   title,
@@ -38,6 +44,28 @@ export function AuthFrame({
         </div>
 
         {footer ? <div className="mt-6 text-[13px] text-ink-soft">{footer}</div> : null}
+
+        <nav aria-label="Documenti legali" className="mt-8 border-t border-rule pt-4">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[12px]">
+            {legalLinks.map((link) => (
+              <li key={link.to}>
+                <Link
+                  to={link.to}
+                  className="text-ink-soft underline underline-offset-4 transition-colors hover:text-ink"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+            Il testo del CV è elaborato da un provider AI esterno. Dettagli in{" "}
+            <Link to="/privacy" className="underline underline-offset-4 hover:text-ink">
+              Privacy
+            </Link>
+            .
+          </p>
+        </nav>
       </div>
     </main>
   );

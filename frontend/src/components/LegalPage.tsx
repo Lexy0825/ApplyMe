@@ -69,8 +69,8 @@ export function LegalPage({ title, updated, intro, children }: LegalPageProps) {
             ))}
           </ul>
           <p className="mt-5 text-[12px] leading-relaxed text-ink-soft">
-            ApplyMe — [Ragione sociale], [indirizzo], P.IVA [numero]. Contatti:{" "}
-            <a href="mailto:privacy@example.com">privacy@example.com</a>
+            ApplyMe — [DA COMPILARE: ragione sociale], [DA COMPILARE: indirizzo], P.IVA{" "}
+            [DA COMPILARE]. Contatti: [DA COMPILARE: email di contatto].
           </p>
         </nav>
       </div>

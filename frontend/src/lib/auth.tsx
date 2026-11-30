@@ -31,6 +31,8 @@ interface AuthValue {
     fullName: string;
     marketingConsent: boolean;
     cookieConsent: boolean;
+    termsAccepted: boolean;
+    termsVersion: string;
     captchaToken: string;
     captchaAnswer: string;
   }) => Promise<SignupPending>;

@@ -210,6 +210,7 @@ class SupabaseAuthService:
             full_name=payload.full_name,
             cookie_consent=payload.cookie_consent,
             marketing_consent=payload.marketing_consent,
+            terms_version=payload.terms_version,
         )
         redirect_url = self._redirect_url(pending_token, payload.email)
         try:
@@ -475,6 +476,8 @@ class SupabaseAuthService:
                 "marketing_consent": pending.marketing_consent,
                 "marketing_consent_at": now if pending.marketing_consent else None,
                 "cookie_consent_at": now,
+                "terms_version": pending.terms_version,
+                "terms_accepted_at": now,
             }
         )
         try:
@@ -510,10 +513,17 @@ class SupabaseAuthService:
                     "marketing_consent": pending.marketing_consent,
                     "marketing_consent_at": now if pending.marketing_consent else None,
                     "cookie_consent_at": now,
+                    "terms_version": pending.terms_version,
+                    "terms_accepted_at": now,
                 }
             )
             service.table("profiles").upsert(
-                {"user_id": user_id, "preferences": preferences},
+                {
+                    "user_id": user_id,
+                    "preferences": preferences,
+                    "terms_version": pending.terms_version or None,
+                    "terms_accepted_at": now,
+                },
                 on_conflict="user_id",
             ).execute()
         except Exception as exc:  # noqa: BLE001 - auth metadata still carries consent
@@ -521,6 +531,42 @@ class SupabaseAuthService:
                 "auth_consent_profile_not_stored",
                 extra={"reason": exc.__class__.__name__},
             )
+
+    def delete_user(self, user_id: str) -> bool:
+        """Delete the Supabase Auth user through the admin API.
+
+        Used by the privacy purge when the user asks to remove the account and
+        not only the application data. Callers delete application rows first:
+        after this call the user's JWT is useless.
+        """
+        if not self._settings.service_role_configured:
+            raise errors.service_role_required()
+        if not user_id:
+            raise errors.bad_request("Account non identificato.")
+        try:
+            response = httpx.delete(
+                f"{self._base_url}/auth/v1/admin/users/{user_id}",
+                headers=self._service_headers(),
+                timeout=20.0,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("auth_admin_delete_unreachable")
+            raise errors.ApiError(
+                502,
+                errors.UPSTREAM_ERROR,
+                "Autenticazione non raggiungibile: l'account non è stato eliminato.",
+            ) from exc
+        if response.status_code >= 400:
+            logger.warning(
+                "auth_admin_delete_failed", extra={"status": response.status_code}
+            )
+            raise errors.ApiError(
+                502,
+                errors.UPSTREAM_ERROR,
+                "I dati sono stati cancellati, ma l'account di accesso no. "
+                "Riprova o scrivi all'assistenza.",
+            )
+        return True
 
     def resend(self, email: str, pending_token: str | None) -> ResendConfirmationOut:
         pending = self._read_pending(pending_token)

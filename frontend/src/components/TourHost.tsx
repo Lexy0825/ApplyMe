@@ -14,22 +14,22 @@ import { Tour, type TourStep } from "./Tour";
 
 const LANDING_STEPS: TourStep[] = [
   {
-    id: "candidati",
-    title: "Cerchi lavoro?",
-    body: "Qui carichi il CV una volta e ricevi annunci coerenti con il profilo, con la possibilità di adattare CV e lettera a ogni offerta.",
-    target: '[data-tour="landing-candidati"]',
+    id: "hero",
+    title: "Prepara, decidi tu",
+    body: "ApplyMe legge il CV, cerca annunci e prepara CV e lettera per una posizione. Nessuna candidatura parte senza il tuo comando.",
+    target: '[data-tour="landing-hero"]',
   },
   {
-    id: "aziende",
-    title: "Sei un’azienda?",
-    body: "Il portale aziende è separato: i profili sono visibili solo dopo la verifica dell’account e senza accesso ai CV privati.",
-    target: '[data-tour="landing-aziende"]',
+    id: "passi",
+    title: "Quattro passaggi",
+    body: "Carica il CV, controlla il profilo, scegli un annuncio con il punteggio spiegato, approva le modifiche una per una.",
+    target: '[data-tour="landing-passi"]',
   },
   {
-    id: "palette",
-    title: "Prova la palette",
-    body: "Il selettore in alto a destra cambia i tre colori dell’interfaccia. È temporaneo: serve a scegliere lo stile che preferisci.",
-    target: '[data-tour="landing-palette"]',
+    id: "dati",
+    title: "I tuoi dati",
+    body: "Puoi esportare o cancellare tutto dalle impostazioni. Niente invii automatici e niente scraping aggressivo.",
+    target: '[data-tour="landing-dati"]',
   },
 ];
 
@@ -93,7 +93,7 @@ const APP_STEPS: TourStep[] = [
   {
     id: "settings",
     title: "Impostazioni",
-    body: "Puoi riaprire questo tutorial quando vuoi con “Rivedi il tutorial”. Le fonti e i limiti restano sotto il tuo controllo.",
+    body: "Puoi riaprire questo tutorial quando vuoi. Da qui esporti i tuoi dati oppure elimini account e documenti.",
     target: '[data-tour="settings"]',
     route: "/impostazioni",
   },

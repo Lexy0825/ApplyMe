@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import socketserver
 import sys
-import threading
 import time
 from pathlib import Path
 
@@ -72,7 +71,8 @@ class SmtpSinkHandler(socketserver.StreamRequestHandler):
         target = self.out_dir / f"{stamp}-{int(time.time() * 1000) % 1000:03d}.eml"
         header = f"X-Sink-Recipients: {', '.join(rcpts)}\r\n".encode()
         target.write_bytes(header + payload)
-        print(f"[smtp-sink] salvata {target.name} per {', '.join(rcpts) or '(nessun destinatario)'}")
+        who = ", ".join(rcpts) or "(nessun destinatario)"
+        print(f"[smtp-sink] salvata {target.name} per {who}")
 
 
 class ThreadedServer(socketserver.ThreadingTCPServer):

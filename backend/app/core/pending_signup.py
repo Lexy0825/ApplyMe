@@ -32,6 +32,7 @@ class PendingSignup:
     full_name: str
     cookie_consent: bool
     marketing_consent: bool
+    terms_version: str
     issued_at: int
     expires_at: int
 
@@ -67,6 +68,7 @@ def issue_pending_signup(
     full_name: str,
     cookie_consent: bool,
     marketing_consent: bool,
+    terms_version: str = "",
     ttl_seconds: int | None = None,
 ) -> str:
     now = int(time.time())
@@ -77,6 +79,7 @@ def issue_pending_signup(
             "full_name": full_name,
             "cookie_consent": bool(cookie_consent),
             "marketing_consent": bool(marketing_consent),
+            "terms_version": (terms_version or "").strip(),
             "iat": now,
             "exp": now + (ttl_seconds or settings.auth_pending_ttl_seconds),
         },
@@ -110,6 +113,7 @@ def read_pending_signup(settings: Settings, token: str) -> PendingSignup:
             full_name=full_name,
             cookie_consent=bool(data["cookie_consent"]),
             marketing_consent=bool(data["marketing_consent"]),
+            terms_version=str(data.get("terms_version") or ""),
             issued_at=int(data["iat"]),
             expires_at=expires_at,
         )

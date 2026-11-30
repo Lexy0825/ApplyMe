@@ -1,0 +1,92 @@
+# Deploy su Vercel
+
+ApplyMe usa **tre progetti Vercel dallo stesso repository**, ciascuno con la
+propria root directory. Firebase Hosting e il `docker-compose` restano come
+alternative legacy: non vengono rimossi.
+
+> **Piano richiesto.** Vercel Hobby è riservato a uso non commerciale. Per
+> ApplyMe in produzione serve **Vercel Pro** (Fluid compute, `maxDuration` oltre
+> i 300 s e limiti adeguati).
+
+## I tre progetti
+
+| Progetto | Root directory | Cosa serve | Dominio suggerito |
+| --- | --- | --- | --- |
+| `applyme-web` | `frontend` | build Vite, SPA, rewrite verso l'API | `applyme.it`, `www.applyme.it` |
+| `applyme-api` | `backend` | runtime Python, app ASGI `app.main:app` | `api.applyme.it` |
+| `applyme-pdf` | `PDF_Agent` | container/app separata (**non ancora**) | `pdf.applyme.it` |
+
+### `applyme-web`
+
+- Framework preset: **Vite**; build `npm run build`, output `dist`.
+- `frontend/vercel.json` contiene il fallback SPA, i rewrite same-origin di
+  `/api/*` e `/v1/*` verso `applyme-api` e gli header di sicurezza allineati a
+  `deploy/nginx.conf` e `firebase.json`.
+- Variabili `VITE_*`: solo valori pubblici (URL e chiave anon Supabase, base URL
+  dell'API per i preview). Mai service role o chiavi LLM.
+
+### `applyme-api`
+
+- Root `backend`; Vercel rileva FastAPI da `backend/app/main.py` e dalla voce
+  `[tool.vercel] entrypoint = "app.main:app"` in `backend/pyproject.toml`.
+- Dipendenze da `backend/requirements.txt`, generato con
+  `uv export --extra deploy --no-dev --no-hashes`.
+- `backend/vercel.json` imposta `maxDuration` per le rotte LLM e di invio.
+- `RUN_EXECUTION_MODE=sync`: l'orchestrazione gira dentro la richiesta, senza
+  worker separato. Nessuna scrittura su disco: il filesystem è di sola lettura
+  tranne `/tmp`; i PDF e gli upload passano da Supabase Storage. I log vanno su
+  stdout.
+- Le migrazioni Supabase (`supabase/migrations`) si applicano **fuori** da
+  Vercel, con la CLI Supabase o la dashboard.
+
+### `applyme-pdf`
+
+- `PDF_Agent` è un **git submodule** che punta a
+  `https://github.com/Lexy0825/applyme-pdf-agent.git`. Vercel non clona i
+  submodule: il progetto va creato dal repository standalone, non da ApplyMe.
+- Il deploy è **bloccato** finché non esiste il tag `v0.3.0` dell'hardening e
+  finché non sono state misurate dimensione del bundle e memoria di picco (vedi
+  il report di stato). In questa fase resta un servizio container separato.
+
+## Ordine di deploy
+
+1. Progetto Supabase di produzione e di sviluppo (vedi
+   [variabili](#variabili-dambiente) e la sezione "Due progetti Supabase").
+2. `applyme-api` con tutte le variabili di Production.
+3. `applyme-web` con `VITE_API_BASE_URL` vuoto in Production (usa la rewrite
+   same-origin) e valorizzato nei Preview.
+4. Verifica `/health` dell'API e una ricerca dalla web app.
+5. `applyme-pdf` solo dopo l'hardening `v0.3.0`.
+
+## Perché la rewrite same-origin
+
+La CSP della web app è `connect-src 'self'`. Se il browser chiamasse
+`https://api.applyme.it` direttamente, la CSP dovrebbe elencare quel dominio.
+La rewrite di Vercel fa arrivare `/v1/*` e `/api/*` sullo stesso origin, quindi
+la CSP resta più stretta.
+
+Limite noto: `vercel.json` non può leggere variabili d'ambiente nei `rewrites`,
+quindi la destinazione è il dominio di produzione dell'API. I deployment di
+**Preview** del frontend usano `VITE_API_BASE_URL` (che il client legge) e il
+CORS dell'API deve includere l'URL di preview.
+
+## Firebase e Docker (legacy)
+
+- `firebase.json` + `backend` come Cloud Function Python restano configurati e
+  funzionanti come prima.
+- `deploy/nginx.conf` + `docker-compose` restano l'alternativa self-hosted.
+- Nessuno dei due viene cancellato da questo lavoro.
+
+## Verifica locale
+
+```bash
+# frontend
+cd frontend && npm ci && npm run build && npx vite preview --host 127.0.0.1
+
+# backend (senza emulare Vercel)
+cd backend && uv sync --extra deploy && uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+`vercel build` non è stato eseguito: la CLI `vercel` non è installata sulla
+macchina di sviluppo usata per questo branch. Il primo deploy reale va fatto
+dopo `npm i -g vercel` (o `npx vercel`) e `vercel link`.

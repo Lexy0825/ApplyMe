@@ -31,9 +31,16 @@ class UsageItem(BaseModel):
     daily_limit: int
 
 
+class UsageCredits(BaseModel):
+    used: int
+    limit: int
+    resets_at: str
+
+
 class UsageOut(BaseModel):
     plan: str
     period: UsagePeriod
+    credits: UsageCredits
     items: list[UsageItem]
 
 
@@ -42,6 +49,7 @@ def usage_payload(client: Any, user_id: str, settings: Any) -> UsageOut:
     return UsageOut(
         plan=body["plan"],
         period=UsagePeriod(month=body["period"]["month"], resets_at=body["period"]["resets_at"]),
+        credits=UsageCredits(**body["credits"]),
         items=[UsageItem(**item) for item in body["items"]],
     )
 
@@ -55,4 +63,11 @@ def get_usage(
     return usage_payload(service, str(user.user_id), settings)
 
 
-__all__ = ["router", "usage_payload", "UsageOut", "UsageItem", "UsagePeriod"]
+__all__ = [
+    "router",
+    "usage_payload",
+    "UsageOut",
+    "UsageItem",
+    "UsagePeriod",
+    "UsageCredits",
+]

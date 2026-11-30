@@ -64,7 +64,7 @@ def create_tailoring(
     def _create() -> dict[str, Any]:
         # Reserve the slot before the row and the run exist: a refused request
         # must not leave a dangling tailoring behind.
-        event_id = quota.consume(
+        event_id = quota.consume_credits(
             service,
             user_id=str(user.user_id),
             kind="tailoring",

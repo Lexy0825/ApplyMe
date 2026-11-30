@@ -285,6 +285,10 @@ class FakeRpc:
             return Result([self._consume()])
         if self.name == "usage_counts":
             return Result(self._counts())
+        if self.name == "consume_ai_credits":
+            return Result([self._consume_credits()])
+        if self.name == "ai_credits_summary":
+            return Result([self._credits_summary()])
         raise ValueError(f"unexpected rpc: {self.name}")
 
     def _rows(self, kind: str | None = None) -> list[dict[str, Any]]:
@@ -295,6 +299,71 @@ class FakeRpc:
             if str(row.get("user_id")) == str(self.params.get("p_user_id"))
             and (kind is None or row.get("kind") == kind)
         ]
+
+    def _all_user_rows(self) -> list[dict[str, Any]]:
+        rows = self.db.tables.setdefault("usage_events", [])
+        return [
+            row
+            for row in rows
+            if str(row.get("user_id")) == str(self.params.get("p_user_id"))
+        ]
+
+    def _credits_summary(self) -> dict[str, Any]:
+        plan = "free"
+        for row in self.db.tables.get("profiles", []):
+            if str(row.get("id")) == str(self.params.get("p_user_id")):
+                plan = str(row.get("plan") or "free")
+        used = max(0, sum(int(row.get("credits") or 0) for row in self._all_user_rows()))
+        return {"plan": plan, "used": used}
+
+    def _consume_credits(self) -> dict[str, Any]:
+        from datetime import UTC, datetime, timedelta
+        from uuid import uuid4
+
+        kind = str(self.params.get("p_kind"))
+        cost = int(self.params.get("p_cost") or 0)
+        limit = int(self.params.get("p_limit") or 0)
+        key = self.params.get("p_idempotency_key")
+        rows = self._all_user_rows()
+        used = max(0, sum(int(row.get("credits") or 0) for row in rows))
+        resets_at = (datetime.now(UTC) + timedelta(days=30)).isoformat()
+        for row in rows:
+            if key and row.get("kind") == kind and row.get("idempotency_key") == key:
+                return {
+                    "allowed": True,
+                    "used": used,
+                    "max_credits": limit,
+                    "resets_at": resets_at,
+                    "event_id": row["id"],
+                }
+        if used + cost > limit:
+            return {
+                "allowed": False,
+                "used": used,
+                "max_credits": limit,
+                "resets_at": resets_at,
+                "event_id": None,
+            }
+        row = {
+            "id": str(uuid4()),
+            "user_id": self.params.get("p_user_id"),
+            "kind": kind,
+            "credits": cost,
+            "source": "ai_credits",
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "model": None,
+            "idempotency_key": key,
+            "created_at": datetime.now(UTC).isoformat(),
+        }
+        self.db.tables["usage_events"].append(row)
+        return {
+            "allowed": True,
+            "used": used + cost,
+            "max_credits": limit,
+            "resets_at": resets_at,
+            "event_id": row["id"],
+        }
 
     def _consume(self) -> dict[str, Any]:
         from datetime import UTC, datetime, timedelta

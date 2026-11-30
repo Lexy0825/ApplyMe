@@ -8538,6 +8538,29 @@
         ],
         "title": "TailoringOut"
       },
+      "UsageCredits": {
+        "properties": {
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "resets_at": {
+            "type": "string",
+            "title": "Resets At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used",
+          "limit",
+          "resets_at"
+        ],
+        "title": "UsageCredits"
+      },
       "UsageItem": {
         "properties": {
           "kind": {
@@ -8580,6 +8603,9 @@
           "period": {
             "$ref": "#/components/schemas/UsagePeriod"
           },
+          "credits": {
+            "$ref": "#/components/schemas/UsageCredits"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/UsageItem"
@@ -8592,6 +8618,7 @@
         "required": [
           "plan",
           "period",
+          "credits",
           "items"
         ],
         "title": "UsageOut"

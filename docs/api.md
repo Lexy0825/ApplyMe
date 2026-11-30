@@ -225,22 +225,39 @@ dalla fonte. Le stime restano consultabili dagli endpoint dedicati
 scadenza. Metodo, scaglioni di confronto e limiti sono descritti in
 [data-model.md](data-model.md#metodo).
 
-## Quote d'uso (beta)
+## Crediti AI e limiti d'uso
 
-`GET /v1/usage` (alias `GET /api/usage`) restituisce i contatori del piano beta:
+`GET /v1/usage` (alias `GET /api/usage`) restituisce il piano reale
+dell'utente, il pool mensile di crediti AI e i contatori anti-abuso:
 
 ```json
-{"plan": "beta", "period": {"month": "2026-11", "resets_at": "2026-12-01T00:00:00Z"},
- "items": [{"kind": "tailoring", "used": 3, "limit": 20, "daily_used": 1, "daily_limit": 10}]}
+{"plan": "free",
+ "period": {"month": "2026-11", "resets_at": "2026-12-01T00:00:00Z"},
+ "credits": {"used": 1, "limit": 3, "resets_at": "2026-12-01T00:00:00Z"},
+ "items": [
+   {"kind": "tailoring", "used": 1, "limit": 0, "daily_used": 1, "daily_limit": 0},
+   {"kind": "search", "used": 120, "limit": 0, "daily_used": 4, "daily_limit": 200}
+ ]}
 ```
 
-`kind` ∈ `profile`, `search`, `tailoring`, `letter`, `send`. Il controllo è
-server-side, prima del passo costoso; un retry con la stessa `Idempotency-Key`
-non consuma due volte. A limite raggiunto:
+`kind` ∈ `profile`, `search`, `tailoring`, `letter`, `send`.
+
+- **Crediti AI**: `tailoring` e `letter` costano 1 credito ciascuno e
+  condividono lo stesso pool mensile (`free` = 3, `pack` = 5, `pass` = 40,
+  configurabili da env). Il piano arriva da `profiles.plan` (default `free`).
+  Nessun acquisto: i crediti extra si assegnano solo con
+  `scripts/grant_credits.py` (evento `credit_grant` con crediti negativi).
+- **Ricerca e invio**: gratuiti e senza tetto mensile; resta solo il tetto
+  giornaliero anti-abuso (`limit: 0` significa "nessun tetto").
+- **Profilo**: tetto mensile e giornaliero della beta.
+
+Il controllo è server-side, prima del passo costoso; un retry con la stessa
+`Idempotency-Key` non consuma due volte. A limite raggiunto l'involucro resta
+lo stesso, con `limit`/`used` del contatore che ha bloccato la richiesta:
 
 ```json
 {"error": {"code": "quota_exceeded",
-           "details": {"kind": "tailoring", "limit": 20, "used": 20, "resets_at": "..."}}}
+           "details": {"kind": "tailoring", "limit": 3, "used": 3, "resets_at": "..."}}}
 ```
 
 Se il database non risponde alla verifica, la rotta risponde `503

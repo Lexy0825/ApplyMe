@@ -99,14 +99,22 @@ class Settings(BaseSettings):
     # they are free and only the daily rate limits below apply.
     quota_monthly_profile: int = 5
     quota_monthly_search: int = 0
-    quota_monthly_tailoring: int = 20
-    quota_monthly_letter: int = 20
+    quota_monthly_tailoring: int = 0
+    quota_monthly_letter: int = 0
     quota_monthly_send: int = 0
     quota_daily_profile: int = 5
     quota_daily_search: int = 200
-    quota_daily_tailoring: int = 10
-    quota_daily_letter: int = 10
+    quota_daily_tailoring: int = 0
+    quota_daily_letter: int = 0
     quota_daily_send: int = 10
+
+    # Monthly AI credit pool per plan. Tailoring and letter each cost credits;
+    # there is no purchase flow: extra credits are granted by an admin script.
+    ai_credits_free: int = 3
+    ai_credits_pack: int = 5
+    ai_credits_pass: int = 40
+    ai_credits_cost_tailoring: int = 1
+    ai_credits_cost_letter: int = 1
 
     # Public waitlist: no account, so it is limited per IP and per email.
     waitlist_rate_limit_per_hour: int = 10

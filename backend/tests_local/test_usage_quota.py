@@ -111,14 +111,20 @@ def test_usage_lists_every_kind_with_the_beta_limits(seeded, rsa_private_pem) ->
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["plan"] == "beta"
+    assert body["plan"] == "free"
     assert body["period"]["month"]
     assert body["period"]["resets_at"]
+    assert body["credits"] == {
+        "used": 0,
+        "limit": 3,
+        "resets_at": body["credits"]["resets_at"],
+    }
     items = {item["kind"]: item for item in body["items"]}
     assert set(items) == {"profile", "search", "tailoring", "letter", "send"}
     assert items["tailoring"]["used"] == 0
-    assert items["tailoring"]["limit"] == 20
-    assert items["tailoring"]["daily_limit"] == 10
+    # Tailoring and letter are gated by credits, not by a monthly quota.
+    assert items["tailoring"]["limit"] == 0
+    assert items["tailoring"]["daily_limit"] == 0
     assert items["profile"]["limit"] == 5
     # Search and send are free: no monthly ceiling, only a daily anti-abuse cap.
     assert items["search"]["limit"] == 0
@@ -137,10 +143,13 @@ def test_a_tailoring_consumes_one_use(seeded, rsa_private_pem) -> None:
 
     assert tailoring["used"] == 1
     assert tailoring["daily_used"] == 1
+    usage = client.get("/v1/usage", headers=headers).json()
+    assert usage["credits"]["used"] == 1
+    assert usage["credits"]["limit"] == 3
 
 
-def test_the_monthly_limit_is_enforced_by_the_server(quota_env, rsa_private_pem) -> None:
-    client = quota_env(QUOTA_MONTHLY_TAILORING="1")
+def test_the_credit_pool_is_enforced_by_the_server(quota_env, rsa_private_pem) -> None:
+    client = quota_env(AI_CREDITS_FREE="1")
     quota_env.db.tables["jobs"] = [
         {"id": "11111111-1111-1111-1111-111111111111", "title": "Backend", "company": "Acme"}
     ]
@@ -168,28 +177,37 @@ def test_the_monthly_limit_is_enforced_by_the_server(quota_env, rsa_private_pem)
     assert error["details"]["resets_at"]
 
 
-def test_the_daily_limit_is_enforced(quota_env, rsa_private_pem) -> None:
-    client = quota_env(QUOTA_MONTHLY_TAILORING="20", QUOTA_DAILY_TAILORING="1")
-    quota_env.db.tables["jobs"] = [
-        {"id": "11111111-1111-1111-1111-111111111111", "title": "Backend", "company": "Acme"}
-    ]
-    quota_env.db.tables["cv_versions"] = [
-        {
-            "id": "22222222-2222-2222-2222-222222222222",
-            "user_id": USER_ID,
-            "document_id": "doc-1",
-            "version_no": 1,
-            "status": "approved",
-            "content": {"basics": {"name": "Giulia"}},
-        }
-    ]
-    headers = _headers(rsa_private_pem)
+def test_tailoring_and_letter_share_one_credit_pool() -> None:
+    from app.config import Settings
+    from app.core import errors, quota
 
-    assert _tailor(client, headers).status_code == 201
-    refused = _tailor(client, headers)
+    settings = Settings(app_env="test", ai_credits_free=1)
+    db = FakeSupabase()
 
-    assert refused.status_code == 429
-    assert refused.json()["error"]["details"]["limit"] == 1
+    quota.consume_credits(db, user_id=USER_ID, kind="tailoring", settings=settings)
+
+    with pytest.raises(errors.ApiError) as refused:
+        quota.consume_credits(db, user_id=USER_ID, kind="letter", settings=settings)
+
+    assert refused.value.status_code == 429
+    assert refused.value.details["kind"] == "letter"
+    assert refused.value.details["limit"] == 1
+
+
+def test_the_profile_plan_sets_the_credit_pool() -> None:
+    from app.config import Settings
+    from app.core import quota
+
+    db = FakeSupabase()
+    db.tables["profiles"] = [{"id": USER_ID, "plan": "pass"}]
+    snapshot = quota.credits_snapshot(
+        db,
+        user_id=USER_ID,
+        settings=Settings(app_env="test"),
+    )
+
+    assert snapshot["plan"] == "pass"
+    assert snapshot["limit"] == 40
 
 
 def test_an_idempotent_retry_does_not_consume_twice(seeded, rsa_private_pem) -> None:
@@ -214,7 +232,8 @@ def test_the_compat_usage_alias_answers_the_same_shape(seeded, rsa_private_pem) 
     response = client.get("/api/usage", headers=_headers(rsa_private_pem))
 
     assert response.status_code == 200, response.text
-    assert response.json()["plan"] == "beta"
+    assert response.json()["plan"] == "free"
+    assert response.json()["credits"]["limit"] == 3
     assert len(response.json()["items"]) == 5
 
 

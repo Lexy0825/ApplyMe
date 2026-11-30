@@ -21,8 +21,9 @@ from app.logging import get_logger
 
 logger = get_logger("quota")
 
-PLAN = "beta"
+DEFAULT_PLAN = "free"
 KINDS: tuple[str, ...] = ("profile", "search", "tailoring", "letter", "send")
+CREDIT_KINDS: tuple[str, ...] = ("tailoring", "letter")
 
 
 def limits_for(kind: str, settings: Settings) -> tuple[int, int]:
@@ -38,6 +39,89 @@ def limits_for(kind: str, settings: Settings) -> tuple[int, int]:
         raise ValueError(f"unknown usage kind: {kind}")
     monthly, daily = table[kind]
     return max(0, int(monthly)), max(0, int(daily))
+
+
+def credits_for_plan(plan: str | None, settings: Settings) -> int:
+    """Monthly AI credits included in ``plan`` (unknown plans get the free pool)."""
+    table = {
+        "free": settings.ai_credits_free,
+        "pack": settings.ai_credits_pack,
+        "pass": settings.ai_credits_pass,
+    }
+    return max(0, int(table.get((plan or DEFAULT_PLAN).lower(), settings.ai_credits_free)))
+
+
+def credit_cost(kind: str, settings: Settings) -> int:
+    """How many credits one call of ``kind`` costs."""
+    table = {
+        "tailoring": settings.ai_credits_cost_tailoring,
+        "letter": settings.ai_credits_cost_letter,
+    }
+    if kind not in table:
+        raise ValueError(f"unknown credit kind: {kind}")
+    return max(1, int(table[kind]))
+
+
+def credits_snapshot(client: Any, *, user_id: str, settings: Settings) -> dict[str, Any]:
+    """``plan``, ``used``, ``limit`` and ``resets_at`` for the AI credit pool."""
+    rows = _rpc_rows(client, "ai_credits_summary", {"p_user_id": str(user_id)})
+    row = rows[0] if rows else {}
+    plan = str(row.get("plan") or DEFAULT_PLAN)
+    return {
+        "plan": plan,
+        "used": int(row.get("used") or 0),
+        "limit": credits_for_plan(plan, settings),
+        "resets_at": _period()["resets_at"],
+    }
+
+
+def consume_credits(
+    client: Any,
+    *,
+    user_id: str,
+    kind: str,
+    settings: Settings,
+    idempotency_key: str | None = None,
+) -> str | None:
+    """Spend ``kind``'s credit cost from the shared monthly pool.
+
+    Raises the same ``429 quota_exceeded`` envelope as :func:`consume`, so the
+    frontend keeps one error handler for every limit.
+    """
+    snapshot = credits_snapshot(client, user_id=str(user_id), settings=settings)
+    cost = credit_cost(kind, settings)
+    rows = _rpc_rows(
+        client,
+        "consume_ai_credits",
+        {
+            "p_user_id": str(user_id),
+            "p_kind": kind,
+            "p_cost": cost,
+            "p_limit": snapshot["limit"],
+            "p_idempotency_key": idempotency_key,
+        },
+    )
+    if not rows:
+        raise errors.ApiError(
+            503,
+            "quota_unavailable",
+            "Non è stato possibile verificare i crediti AI. Riprova tra poco.",
+        )
+    row = rows[0]
+    if not row.get("allowed"):
+        raise errors.quota_exceeded(
+            kind=kind,
+            limit=int(row.get("max_credits") or snapshot["limit"]),
+            used=int(row.get("used") or 0),
+            daily_limit=0,
+            daily_used=0,
+            resets_at=row.get("resets_at"),
+        )
+    logger.info(
+        "ai_credits_consumed",
+        extra={"kind": kind, "cost": cost, "used": row.get("used")},
+    )
+    return str(row["event_id"]) if row.get("event_id") else None
 
 
 def _rpc_rows(client: Any, name: str, params: dict[str, Any]) -> list[dict[str, Any]]:
@@ -142,6 +226,7 @@ def _period() -> dict[str, str]:
 
 def summary(client: Any, *, user_id: str, settings: Settings) -> dict[str, Any]:
     """Build the ``GET /v1/usage`` payload in the contract's order."""
+    credits = credits_snapshot(client, user_id=str(user_id), settings=settings)
     rows = _rpc_rows(client, "usage_counts", {"p_user_id": str(user_id)})
     counts = {str(row.get("kind")): row for row in rows}
     items = []
@@ -157,4 +242,13 @@ def summary(client: Any, *, user_id: str, settings: Settings) -> dict[str, Any]:
                 "daily_limit": daily,
             }
         )
-    return {"plan": PLAN, "period": _period(), "items": items}
+    return {
+        "plan": credits["plan"],
+        "period": _period(),
+        "credits": {
+            "used": credits["used"],
+            "limit": credits["limit"],
+            "resets_at": credits["resets_at"],
+        },
+        "items": items,
+    }

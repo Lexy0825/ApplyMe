@@ -53,7 +53,7 @@ def create_letter(
         raise errors.not_found("job", payload.job_id)
 
     def _create() -> dict[str, Any]:
-        event_id = quota.consume(
+        event_id = quota.consume_credits(
             service,
             user_id=str(user.user_id),
             kind="letter",

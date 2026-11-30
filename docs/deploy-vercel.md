@@ -90,3 +90,36 @@ cd backend && uv sync --extra deploy && uv run uvicorn app.main:app --host 127.0
 `vercel build` non è stato eseguito: la CLI `vercel` non è installata sulla
 macchina di sviluppo usata per questo branch. Il primo deploy reale va fatto
 dopo `npm i -g vercel` (o `npx vercel`) e `vercel link`.
+
+## Misura del bundle API
+
+Metodo: sorgente `backend/` esclusi `.venv`, `.pytest_cache` e `.ruff_cache`,
+più l'installazione pulita di `requirements.txt` in un virtualenv temporaneo
+(`uv pip install -r requirements.txt`).
+
+| Voce | Dimensione |
+| --- | --- |
+| Sorgente backend (senza venv) | ~5 MB |
+| Dipendenze runtime (site-packages) | ~63 MB |
+| **Totale stimato** | **~68 MB** |
+
+Il limite standard di Vercel per le funzioni Python è **500 MB** non
+compressi: restano circa 430 MB di margine. `requirements.txt` contiene solo le
+dipendenze di runtime (`uv export --extra deploy --no-dev`).
+
+## Scritture su disco e log
+
+- Nessuna rotta applicativa scrive su disco: i CV e i PDF passano da Supabase
+  Storage, il PDF Agent restituisce byte in memoria.
+- L'unica directory scrivibile su Vercel è `/tmp`; non viene usata dal backend.
+- I log sono JSON su stdout (`configure_logging`) e non contengono testo di CV,
+  lettere o token.
+
+## Rate limit condiviso
+
+La migrazione `0021_rate_limit.sql` sposta il limiter da memoria a Postgres:
+la funzione `rate_limit_hit(key, limit, window)` aggiorna
+`rate_limit_hits` sotto advisory lock, quindi tutte le istanze Vercel
+condividono lo stesso contatore. Se il database non risponde la rotta fa
+fail-closed con `503 rate_limit_unavailable`. Un processo senza database
+configurato (solo test locali) usa la finestra in memoria.

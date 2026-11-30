@@ -289,7 +289,31 @@ class FakeRpc:
             return Result([self._consume_credits()])
         if self.name == "ai_credits_summary":
             return Result([self._credits_summary()])
+        if self.name == "rate_limit_hit":
+            return Result([self._rate_limit()])
         raise ValueError(f"unexpected rpc: {self.name}")
+
+    def _rate_limit(self) -> int:
+        from datetime import UTC, datetime, timedelta
+        from math import ceil
+
+        key = str(self.params.get("p_key"))
+        limit = int(self.params.get("p_limit") or 1)
+        window = int(self.params.get("p_window_seconds") or 60)
+        now = datetime.now(UTC)
+        cutoff = now - timedelta(seconds=window)
+        hits = self.db.tables.setdefault("rate_limit_hits", [])
+        hits[:] = [
+            hit
+            for hit in hits
+            if hit.get("key") != key or hit.get("hit_at") >= cutoff
+        ]
+        mine = [hit for hit in hits if hit.get("key") == key]
+        if len(mine) >= limit:
+            oldest = min(hit["hit_at"] for hit in mine)
+            return max(1, ceil((oldest + timedelta(seconds=window) - now).total_seconds()))
+        hits.append({"key": key, "hit_at": now})
+        return 0
 
     def _rows(self, kind: str | None = None) -> list[dict[str, Any]]:
         rows = self.db.tables.setdefault("usage_events", [])

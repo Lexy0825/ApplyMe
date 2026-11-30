@@ -27,6 +27,10 @@ integration = ["pytest>=8,<9", "psycopg[binary]>=3.2,<4.0"]
 [tool.uv]
 package = false
 
+[tool.vercel]
+# Vercel's Python runtime loads the ASGI instance from this module:variable.
+entrypoint = "app.main:app"
+
 [tool.pytest.ini_options]
 # Local, hermetic suite: no Supabase project, no keys, no external network.
 # `pytest tests` still runs the PDF Agent task's own suite.

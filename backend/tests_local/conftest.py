@@ -1,3 +1,4 @@
+# ruff: noqa: E402 - the environment must be set before the app is imported.
 """Fixtures for the local verification suite.
 
 Runs with no Supabase project, no API keys and no external network: the
@@ -15,6 +16,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # APP_ENV is mandatory, and `app.main` builds its module-level app at import
 # time: state the suite's environment before any app import happens.
 os.environ.setdefault("APP_ENV", "test")
+
+# A developer machine may have a real `.env` with a live Supabase project. The
+# local suite is hermetic: environment variables win over the dotenv file, so
+# blanking these names keeps every test off the network.
+for _key in (
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_JWT_SECRET",
+    "SUPABASE_JWKS_URL",
+    "GROQ_API_KEY",
+    "GEMINI_API_KEY",
+    "PDF_AGENT_URL",
+    "PDF_AGENT_TOKEN",
+    "SMTP_HOST",
+    "MAIL_FROM",
+    "DATABASE_URL",
+):
+    os.environ[_key] = ""
 
 import pytest
 from cryptography.hazmat.primitives import serialization

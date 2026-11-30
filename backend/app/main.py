@@ -34,7 +34,7 @@ from app.api import (
 from app.api.handlers import register_exception_handlers
 from app.config import Settings, get_settings
 from app.core.headers import apply_security_headers
-from app.core.rate_limit import SlidingWindowLimiter
+from app.core.rate_limit import PostgresRateLimiter, SlidingWindowLimiter
 from app.core.security import TokenVerifier
 from app.db.supabase import SupabaseGateway
 from app.llm.factory import describe_llm
@@ -94,37 +94,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.gateway = SupabaseGateway(settings)
     app.state.verifier = TokenVerifier(settings)
-    app.state.auth_rate_limiter = SlidingWindowLimiter(
+
+    def _limiter(limit: int, window_seconds: float) -> PostgresRateLimiter:
+        """Every instance shares the window in Postgres (migration 0021).
+
+        With no database configured the app is already degraded: keep the local
+        window so public routes (CAPTCHA, health checks) still answer. Once the
+        service role is configured the shared window is mandatory and fails
+        closed.
+        """
+        fallback = (
+            None
+            if settings.service_role_configured
+            else SlidingWindowLimiter(limit, window_seconds)
+        )
+        return PostgresRateLimiter(
+            limit,
+            window_seconds,
+            client_factory=lambda: app.state.gateway.service(),
+            fallback=fallback,
+        )
+
+    app.state.auth_rate_limiter = _limiter(
         settings.auth_rate_limit_per_minute,
         settings.auth_rate_limit_window_seconds,
     )
-    app.state.login_rate_limiter = SlidingWindowLimiter(
+    app.state.login_rate_limiter = _limiter(
         settings.auth_login_rate_limit_per_window,
         settings.auth_login_window_seconds,
     )
-    app.state.waitlist_ip_limiter = SlidingWindowLimiter(
-        settings.waitlist_rate_limit_per_hour, 3600
-    )
-    app.state.waitlist_email_limiter = SlidingWindowLimiter(
+    app.state.waitlist_ip_limiter = _limiter(settings.waitlist_rate_limit_per_hour, 3600)
+    app.state.waitlist_email_limiter = _limiter(
         settings.waitlist_email_rate_limit_per_day, 24 * 3600
     )
-    app.state.feedback_hour_limiter = SlidingWindowLimiter(
-        settings.feedback_rate_limit_per_hour, 3600
-    )
-    app.state.feedback_day_limiter = SlidingWindowLimiter(
+    app.state.feedback_hour_limiter = _limiter(settings.feedback_rate_limit_per_hour, 3600)
+    app.state.feedback_day_limiter = _limiter(
         settings.feedback_rate_limit_per_day, 24 * 3600
     )
-    app.state.business_lead_ip_limiter = SlidingWindowLimiter(
+    app.state.business_lead_ip_limiter = _limiter(
         settings.business_lead_rate_limit_per_hour, 3600
     )
-    app.state.business_lead_email_limiter = SlidingWindowLimiter(
+    app.state.business_lead_email_limiter = _limiter(
         settings.business_lead_email_rate_limit_per_day, 24 * 3600
     )
     app.state.user_rate_limiters = {
-        "search": SlidingWindowLimiter(settings.search_rate_limit_per_minute, 60),
-        "llm": SlidingWindowLimiter(settings.llm_rate_limit_per_minute, 60),
-        "upload": SlidingWindowLimiter(settings.upload_rate_limit_per_minute, 60),
-        "send": SlidingWindowLimiter(settings.send_rate_limit_per_minute, 60),
+        "search": _limiter(settings.search_rate_limit_per_minute, 60),
+        "llm": _limiter(settings.llm_rate_limit_per_minute, 60),
+        "upload": _limiter(settings.upload_rate_limit_per_minute, 60),
+        "send": _limiter(settings.send_rate_limit_per_minute, 60),
     }
 
     if settings.cors_origins:

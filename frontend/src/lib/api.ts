@@ -732,6 +732,32 @@ export const api = {
     });
   },
 
+  /** Richiesta demo per enti e scuole: 204, nessun corpo. */
+  async requestBusinessDemo(payload: {
+    organization: string;
+    organizationType: string;
+    role: string;
+    email: string;
+    usersCount: number;
+    authorizationNumber?: string;
+    message: string;
+    consent: boolean;
+  }): Promise<void> {
+    await requestVoid("/v1/business/leads", {
+      method: "POST",
+      body: JSON.stringify({
+        organization: payload.organization,
+        organization_type: payload.organizationType,
+        role: payload.role,
+        email: payload.email,
+        users_count: payload.usersCount,
+        authorization_number: payload.authorizationNumber || null,
+        message: payload.message,
+        consent: payload.consent,
+      }),
+    });
+  },
+
   async sendApplication(payload: {
     jobId: string;
     cvVersionId: string;

@@ -15,6 +15,7 @@ from app.api import (
     routes_admin,
     routes_applications,
     routes_auth,
+    routes_business_leads,
     routes_cv,
     routes_estimates,
     routes_feedback,
@@ -113,6 +114,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.feedback_day_limiter = SlidingWindowLimiter(
         settings.feedback_rate_limit_per_day, 24 * 3600
     )
+    app.state.business_lead_ip_limiter = SlidingWindowLimiter(
+        settings.business_lead_rate_limit_per_hour, 3600
+    )
+    app.state.business_lead_email_limiter = SlidingWindowLimiter(
+        settings.business_lead_email_rate_limit_per_day, 24 * 3600
+    )
     app.state.user_rate_limiters = {
         "search": SlidingWindowLimiter(settings.search_rate_limit_per_minute, 60),
         "llm": SlidingWindowLimiter(settings.llm_rate_limit_per_minute, 60),
@@ -159,6 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         routes_feedback,
         routes_usage,
         routes_waitlist,
+        routes_business_leads,
     ):
         app.include_router(module.router, prefix=prefix)
     # `searches` lives in the search module but has its own prefix.

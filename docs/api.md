@@ -280,6 +280,17 @@ risponde `204`. `consent: false` o un'email non valida sono `422`; il rate limit
 è per IP (10/ora) e per email (3/giorno). La tabella conserva solo email,
 consenso, versione dei termini e timestamp.
 
+## Richieste demo per enti e scuole
+
+`POST /v1/business/leads` (pubblico) accetta `organization`,
+`organization_type` (`university`, `its`, `school`, `career_service`,
+`nonprofit`, `agency`, `other`), `role`, `email`, `users_count`,
+`authorization_number` (obbligatorio per `agency`), `message` e `consent`.
+Risponde `204` senza corpo; `consent: false` o un'email non valida sono `422`.
+Il rate limit è per IP (5/ora) e per email (2/giorno). La tabella
+`business_leads` ha RLS senza policy: nessun client legge o scrive, solo la
+service role. Non è un canale per inviare CV o dati di candidati.
+
 ## Errori LLM
 
 `429 llm_rate_limited` (con `Retry-After`, ritentabile) quando il fornitore è

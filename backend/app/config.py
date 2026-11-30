@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     waitlist_rate_limit_per_hour: int = 10
     waitlist_email_rate_limit_per_day: int = 3
 
+    # Business demo requests: public form, limited per IP and per email.
+    business_lead_rate_limit_per_hour: int = 5
+    business_lead_email_rate_limit_per_day: int = 2
+
     # Feedback: free text from the user, so it is both limited and de-duplicated.
     feedback_rate_limit_per_hour: int = 10
     feedback_rate_limit_per_day: int = 30

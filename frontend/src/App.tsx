@@ -23,6 +23,7 @@ const Tailoring = lazy(() => import("./pages/Tailoring"));
 
 // Pagine pubbliche: prezzi e documenti legali (privacy, cookie, AI Act).
 const Prezzi = lazy(() => import("./pages/Prezzi"));
+const Business = lazy(() => import("./pages/Business"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Cookie = lazy(() => import("./pages/Cookie"));
 const Termini = lazy(() => import("./pages/Termini"));
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="conferma-email" element={<ConfermaEmail />} />
           <Route path="auth/conferma" element={<ConfermaAccount />} />
           <Route path="prezzi" element={<Prezzi />} />
+          <Route path="business" element={<Business />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="cookie" element={<Cookie />} />
           <Route path="termini" element={<Termini />} />

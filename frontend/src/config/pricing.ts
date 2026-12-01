@@ -78,11 +78,11 @@ export const CANDIDATE_PLANS: CandidatePlan[] = [
     priceLabel: "0 €",
     priceEur: 0,
     period: "al mese",
-    credits: 3,
-    tagline: "Per provare il flusso completo senza pagare.",
+    credits: 0,
+    tagline: "Per cercare e candidarti senza pagare.",
     features: [
       "Tutto ciò che è sempre gratis",
-      "3 crediti AI al mese",
+      "Nessun credito AI incluso",
       "Nessuna carta richiesta",
     ],
   },
@@ -127,7 +127,7 @@ export interface CandidateComparisonRow {
 /** Confronto numerico dei tre piani consumer: una riga per differenza reale. */
 export const CANDIDATE_COMPARISON: CandidateComparisonRow[] = [
   { label: "Prezzo", free: "0 €", pack: "4,90 €", pass: "12,90 €" },
-  { label: "Crediti AI inclusi", free: "3 al mese", pack: "5 in totale", pass: "40 in 30 giorni" },
+  { label: "Crediti AI inclusi", free: "0", pack: "5 in totale", pass: "40 in 30 giorni" },
   { label: "Quando scadono", free: "fine del mese", pack: "non scadono", pass: "dopo 30 giorni" },
   { label: "Ricerca annunci e dettaglio", free: true, pack: true, pass: true },
   { label: "Punteggio di affinità spiegato", free: true, pack: true, pass: true },

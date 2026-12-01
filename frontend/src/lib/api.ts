@@ -98,6 +98,10 @@ const ERROR_MESSAGES: Record<string, string> = {
     "La cancellazione non è stata completata: i dati restano nel tuo account e puoi riprovare.",
   quota_unavailable:
     "Non riesco a verificare le quote d'uso in questo momento. Riprova tra poco.",
+  pdf_agent_unavailable:
+    "Il servizio che legge i PDF non è raggiungibile da questo ambiente: il CV è stato caricato ma non è stato letto.",
+  pdf_agent_not_configured:
+    "La lettura dei PDF non è configurata su questo ambiente: il CV è stato caricato ma non è stato letto.",
 };
 
 interface ParsedError {

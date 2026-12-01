@@ -28,16 +28,21 @@ DEFAULT_EMAIL = "admin.example@mail.com"
 DEFAULT_PASSWORD = "Password@1234"
 
 PROFILE = {
-    "headline": "Product manager, piattaforme B2B",
+    "headline": "Sviluppo web, automazione e basi di cybersecurity",
     "summary": (
-        "Account demo creato da scripts/seed_demo_account.py: serve a provare "
-        "tutte le pagine del prodotto, non contiene dati personali reali."
+        "Profilo dimostrativo compilato con i dati reali del titolare dell'account: "
+        "sviluppo siti e automazioni, database, container Docker e script per i "
+        "processi ripetitivi. Volontario soccorritore in Croce Rossa Italiana."
     ),
-    "location": "Milano, Italia",
-    "seniority": "senior",
-    "years_experience": 8.0,
-    "links": {"linkedin": "https://example.invalid/in/admin-demo"},
-    "preferences": {"roles": ["product manager"], "locations": ["milano"], "remote": True},
+    "location": "Genova, Italia",
+    "seniority": "junior",
+    "years_experience": 1.0,
+    "links": {"linkedin": "https://www.linkedin.com/in/leonardo-collaretta-b37596446/"},
+    "preferences": {
+        "roles": ["sviluppatore web", "full stack developer", "automazione"],
+        "locations": ["genova", "italia"],
+        "remote": True,
+    },
     "consent_store_cv": True,
     "consent_contact": True,
 }

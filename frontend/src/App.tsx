@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { CookieBanner } from "./components/CookieBanner";
 import { TourHost } from "./components/TourHost";
@@ -21,7 +21,8 @@ const Profilo = lazy(() => import("./pages/Profilo"));
 const Ricerca = lazy(() => import("./pages/Ricerca"));
 const Tailoring = lazy(() => import("./pages/Tailoring"));
 
-// Pagine pubbliche: prezzi e documenti legali (privacy, cookie, AI Act).
+// Pagine pubbliche per i visitatori; i prezzi usano lo stesso componente
+// anche dentro l'area riservata. I documenti legali restano pubblici.
 const Prezzi = lazy(() => import("./pages/Prezzi"));
 const Business = lazy(() => import("./pages/Business"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -34,6 +35,15 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (!session) return <Navigate to="/accedi" state={{ from: location }} replace />;
   return children;
+}
+
+/**
+ * Prezzi: dentro il layout dell'app per chi ha una sessione, pagina pubblica
+ * per chi non è loggato.
+ */
+function PricingLayout() {
+  const { session } = useAuth();
+  return session ? <AppShell /> : <Outlet />;
 }
 
 function RouteFallback() {
@@ -54,12 +64,14 @@ export default function App() {
           <Route path="iscriviti" element={<Iscriviti />} />
           <Route path="conferma-email" element={<ConfermaEmail />} />
           <Route path="auth/conferma" element={<ConfermaAccount />} />
-          <Route path="prezzi" element={<Prezzi />} />
           <Route path="business" element={<Business />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="cookie" element={<Cookie />} />
           <Route path="termini" element={<Termini />} />
           <Route path="ai-act" element={<AiAct />} />
+          <Route element={<PricingLayout />}>
+            <Route path="prezzi" element={<Prezzi />} />
+          </Route>
           <Route
             path="benvenuto"
             element={

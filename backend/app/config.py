@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -57,8 +58,29 @@ class Settings(BaseSettings):
         str_strip_whitespace=True,
     )
 
+    @field_validator("app_env")
+    @classmethod
+    def _known_env(cls, value: str) -> str:
+        """Only the environments the app knows how to behave in."""
+        allowed = {
+            "local",
+            "test",
+            "dev",
+            "development",
+            "staging",
+            "preview",
+            "production",
+            "prod",
+        }
+        candidate = (value or "").strip().lower()
+        if candidate and candidate not in allowed:
+            raise ValueError(f"APP_ENV non valido: {value}")
+        return candidate
+
     # --- application -----------------------------------------------------
     # Required: an unset environment is a boot error, never a silent default.
+    # preview: un deploy pubblico di verifica, trattato come "deployed"
+    # (niente /docs, stessi controlli di configurazione della produzione).
     app_env: str = ""
     log_level: str = "INFO"
     api_prefix: str = "/v1"
@@ -285,6 +307,15 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env.lower() in {"production", "prod"}
+
+    @property
+    def is_preview(self) -> bool:
+        return self.app_env.lower() in {"preview", "staging"}
+
+    @property
+    def is_deployed(self) -> bool:
+        """True for anything public: production and preview share the strict boot."""
+        return self.is_production or self.is_preview
 
     @property
     def is_local(self) -> bool:

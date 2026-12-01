@@ -33,7 +33,7 @@ def apply_security_headers(
             "Content-Security-Policy",
             "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
         )
-    if getattr(settings, "is_production", False):
+    if getattr(settings, "is_deployed", False):
         response.headers.setdefault(
             "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
         )

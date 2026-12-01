@@ -80,6 +80,47 @@ dell'hardening del PDF Agent.
 4. Verifica `/health` dell'API e una ricerca dalla web app.
 5. `applyme-pdf` solo dopo l'hardening `v0.3.0`.
 
+## Variabili d'ambiente
+
+`.env.example` nella root è l'unico template: elenca ogni nome, una volta sola.
+Su Vercel i valori si impostano per ambiente (Production/Preview/Development).
+
+### `applyme-web` (pubbliche)
+
+| Variabile | Production | Preview |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | vuoto (rewrite same-origin) | URL del deploy API di preview |
+| `VITE_SUPABASE_URL` | progetto Supabase di produzione | progetto Supabase di sviluppo |
+| `VITE_SUPABASE_ANON_KEY` | chiave anon di produzione | chiave anon di sviluppo |
+
+### `applyme-api` (server, mai nel browser)
+
+| Variabile | Note |
+| --- | --- |
+| `APP_ENV` | `production` o `preview`. `preview` è trattato come deployato: niente `/docs`, stessi controlli di configurazione. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | progetto Supabase dell'ambiente |
+| `SUPABASE_JWKS_URL`, `SUPABASE_JWT_SECRET` | solo se serve; altrimenti derivati/vuoti |
+| `AUTH_CONFIRM_REDIRECT_URL` | URL pubblico della web app di quell'ambiente |
+| `CAPTCHA_SECRET`, `AUTH_PENDING_SECRET` | segreti distinti, mai uguali alla service role |
+| `BACKEND_CORS_ORIGINS` | in Preview include l'URL esatto del deploy web (`https://<preview>.vercel.app`) |
+| `GROQ_API_KEY` (o `GEMINI_API_KEY`) | provider reale: il boot di preview/production fallisce con un provider finto |
+| `PDF_AGENT_URL`, `PDF_AGENT_TOKEN` | servizio PDF separato |
+| `AI_CREDITS_FREE`, `AI_CREDITS_PACK`, `AI_CREDITS_PASS` | pool mensile per piano |
+| `SMTP_*`, `MAIL_FROM` | invio candidature |
+| `SOURCES_ENABLED` e chiavi delle fonti | `ADZUNA_*`, `JOOBLE_*`, `CAREERJET_*` |
+| `DATABASE_URL` | **non** serve su Vercel: solo per migrazioni e test di integrazione |
+
+### Due progetti Supabase
+
+- **Produzione**: usato da `applyme-web` e `applyme-api` in Production.
+- **Sviluppo**: usato dai Preview e in locale. Non condividere il progetto di
+  produzione con i Preview: un deploy di prova scriverebbe dati veri.
+- `AUTH_CONFIRM_REDIRECT_URL` e i Redirect URL consentiti vanno configurati in
+  **entrambi** i progetti con l'URL del rispettivo ambiente.
+
+Le migrazioni `0014`–`0021` vanno applicate a entrambi i progetti prima del
+primo deploy che le usa (`supabase db push`).
+
 ## Perché la rewrite same-origin
 
 La CSP della web app è `connect-src 'self'`. Se il browser chiamasse

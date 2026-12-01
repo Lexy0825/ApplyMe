@@ -60,13 +60,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if not settings.app_env:
         raise RuntimeError(
-            "APP_ENV è obbligatorio (local | staging | production): senza, il "
+            "APP_ENV è obbligatorio (local | preview | production): senza, il "
             "servizio non sa se può mostrare /docs o usare provider demo."
         )
 
     # A production boot with a silent fallback is worse than a failed boot: the
     # whole list is reported at once so one deploy fixes all of it.
-    if settings.is_production:
+    if settings.is_deployed:
         problems = settings.production_problems()
         if problems:
             raise RuntimeError(
@@ -77,7 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings.groq_configured or settings.gemini_configured
         ):
             raise RuntimeError(
-                "APP_ENV=production richiede un provider LLM reale: "
+                "APP_ENV=production/preview richiede un provider LLM reale: "
                 f"imposta GROQ_API_KEY con una chiave valida. Provider attuale: {provider_name}."
             )
 

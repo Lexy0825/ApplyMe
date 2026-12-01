@@ -41,6 +41,28 @@ alternative legacy: non vengono rimossi.
 
 ### `applyme-pdf`
 
+**Misura (non deploy).** Metodo: sorgente `PDF_Agent/` senza `.venv`, `.git` e
+cache, più installazione pulita delle dipendenze runtime in un virtualenv
+temporaneo; picco di memoria misurato con `GetProcessMemoryInfo`
+(`PeakWorkingSetSize`) nello stesso processo che importa `app.render` e
+renderizza un CV con i template `classic` e `modern`.
+
+| Voce | Valore |
+| --- | --- |
+| Sorgente | ~2 MB |
+| Dipendenze runtime | ~257 MB |
+| **Totale stimato** | **~259 MB** (limite 500 MB) |
+| Picco memoria senza OCR | ~67 MB |
+
+Le soglie del piano (bundle > 400 MB o memoria oltre il limite della funzione)
+**non** vengono superate, quindi non serve un host container alternativo. Il
+extra OCR (`rapidocr-onnxruntime` + `onnxruntime`) non è incluso in questa
+misura: va pesato prima di attivarlo in produzione, perché aggiunge un modello
+ONNX al bundle.
+
+Il deploy resta comunque **bloccato** finché non esiste il tag `v0.3.0`
+dell'hardening del PDF Agent.
+
 - `PDF_Agent` è un **git submodule** che punta a
   `https://github.com/Lexy0825/applyme-pdf-agent.git`. Vercel non clona i
   submodule: il progetto va creato dal repository standalone, non da ApplyMe.

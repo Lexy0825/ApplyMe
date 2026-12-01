@@ -23,7 +23,6 @@ const steps = [
 ];
 
 const legalLinks = [
-  { to: "/prezzi", label: "Prezzi" },
   { to: "/business", label: "Enti e scuole" },
   { to: "/privacy", label: "Privacy" },
   { to: "/termini", label: "Termini" },
@@ -121,74 +120,117 @@ export default function Landing() {
         </div>
       </section>
 
-      <section
-        aria-labelledby="i-tuoi-dati"
-        data-tour="landing-dati"
-        className="mx-auto w-full max-w-[1080px] px-5 py-14 sm:px-8"
-      >
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14">
-          <div>
-            <h2 id="i-tuoi-dati" className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]">
-              I tuoi dati
-            </h2>
-            <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-ink-soft">
-              Il CV è un documento personale. Qui non diventa un prodotto per qualcun altro.
-            </p>
+      <section aria-labelledby="due-percorsi" className="bg-paper">
+        <div className="mx-auto w-full max-w-[1080px] px-5 py-14 sm:px-8">
+          <h2
+            id="due-percorsi"
+            className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]"
+          >
+            Da dove vuoi iniziare?
+          </h2>
+          <p className="mt-3 max-w-[58ch] text-[15px] leading-relaxed text-ink-soft">
+            Due percorsi separati, con strumenti e account diversi. Scegli quello che ti
+            riguarda.
+          </p>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <article className="flex flex-col rounded-2xl border-2 border-ink bg-surface p-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-soft">
+                Per chi cerca lavoro
+              </p>
+              <h3 className="mt-3 font-serif text-[clamp(24px,3vw,30px)] leading-[1.1] tracking-[-0.03em] text-ink">
+                Sto cercando lavoro.
+              </h3>
+              <p className="mt-3 flex-1 text-[14px] leading-relaxed text-ink-soft">
+                Carica il CV, trova gli annunci compatibili e prepara CV e lettera per la
+                posizione che scegli. Decidi tu cosa inviare.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <Link to="/iscriviti" className={buttonClass({ size: "sm" })}>
+                  Crea il tuo account
+                </Link>
+                <Link
+                  to="/accedi"
+                  className="text-[13px] font-medium text-ink-soft underline underline-offset-4 hover:text-ink"
+                >
+                  Ho già un account
+                </Link>
+              </div>
+            </article>
+            <article className="flex flex-col rounded-2xl border border-rule-strong bg-surface p-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-soft">
+                Per università, ITS e agenzie
+              </p>
+              <h3 className="mt-3 font-serif text-[clamp(24px,3vw,30px)] leading-[1.1] tracking-[-0.03em] text-ink">
+                Sono un&apos;agenzia o un&apos;università.
+              </h3>
+              <p className="mt-3 flex-1 text-[14px] leading-relaxed text-ink-soft">
+                Apri il portale enti: annunci, ricerca candidati con pre-filtri e shortlist
+                spiegata. Solo profili consensuali, mai CV privati.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <a
+                  href="/portal"
+                  className={buttonClass({ variant: "secondary", size: "sm" })}
+                >
+                  Entra nel portale enti
+                </a>
+                <Link
+                  to="/business"
+                  className="text-[13px] font-medium text-ink-soft underline underline-offset-4 hover:text-ink"
+                >
+                  Piani per enti e scuole
+                </Link>
+              </div>
+            </article>
           </div>
-          <ul className="space-y-5">
-            <li className="border-l-2 border-marker pl-4">
-              <p className="text-[15px] font-semibold text-ink">Puoi cancellare tutto, davvero</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
-                Dalle impostazioni esporti i tuoi dati in JSON oppure elimini account, CV, lettere
-                e candidature. La cancellazione è immediata e non richiede di scrivere
-                all&apos;assistenza.
-              </p>
-            </li>
-            <li className="border-l-2 border-marker pl-4">
-              <p className="text-[15px] font-semibold text-ink">Nessun invio automatico</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
-                Ogni candidatura richiede CV approvato, lettera approvata e un tuo clic esplicito.
-                Non esiste una modalità &quot;candidati a tutto&quot;.
-              </p>
-            </li>
-            <li className="border-l-2 border-marker pl-4">
-              <p className="text-[15px] font-semibold text-ink">Nessuno scraping aggressivo</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
-                Leggiamo solo fonti pubbliche che lo consentono, con link all&apos;annuncio
-                originale. Niente login automatici, CAPTCHA aggirati o rotazione di proxy.
-              </p>
-            </li>
-            <li className="border-l-2 border-marker pl-4">
-              <p className="text-[15px] font-semibold text-ink">
-                L&apos;AI propone, tu approvi
-              </p>
-              <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
-                Il testo del CV viene inviato a un provider di modelli linguistici esterno per
-                estrarre il profilo e preparare adattamento e lettera. Ogni modifica resta una
-                proposta finché non la approvi.
-              </p>
-            </li>
-          </ul>
         </div>
       </section>
 
-      <section className="border-t border-rule bg-ink text-paper">
-        <div className="mx-auto flex w-full max-w-[1080px] flex-wrap items-center justify-between gap-6 px-5 py-12 sm:px-8">
-          <div>
-            <h2 className="text-[clamp(22px,2.6vw,28px)] tracking-[-0.02em]">
-              Inizia dal tuo CV.
-            </h2>
-            <p className="mt-2 max-w-[46ch] text-[14px] leading-relaxed text-paper/65">
-              Serve un PDF e pochi minuti. Puoi cancellare l&apos;account quando vuoi.
+      <section
+        aria-labelledby="i-tuoi-dati"
+        data-tour="landing-dati"
+        className="mx-auto w-full max-w-[760px] px-5 py-14 text-center sm:px-8"
+      >
+        <h2 id="i-tuoi-dati" className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]">
+          I tuoi dati
+        </h2>
+        <p className="mx-auto mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink-soft">
+          Il CV è un documento personale. Qui non diventa un prodotto per qualcun altro.
+        </p>
+        <ul className="mt-10 space-y-6">
+          <li className="border-t border-rule pt-5">
+            <p className="text-[15px] font-semibold text-ink">Puoi cancellare tutto, davvero</p>
+            <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
+              Dalle impostazioni esporti i tuoi dati in JSON oppure elimini account, CV, lettere
+              e candidature. La cancellazione è immediata e non richiede di scrivere
+              all&apos;assistenza.
             </p>
-          </div>
-          <Link
-            to="/iscriviti"
-            className={buttonClass({ variant: "inverse", className: "h-12 px-6 text-[15px]" })}
-          >
-            Crea il tuo account
-          </Link>
-        </div>
+          </li>
+          <li className="border-t border-rule pt-5">
+            <p className="text-[15px] font-semibold text-ink">Nessun invio automatico</p>
+            <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
+              Ogni candidatura richiede CV approvato, lettera approvata e un tuo clic esplicito.
+              Non esiste una modalità &quot;candidati a tutto&quot;.
+            </p>
+          </li>
+          <li className="border-t border-rule pt-5">
+            <p className="text-[15px] font-semibold text-ink">Nessuno scraping aggressivo</p>
+            <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
+              Leggiamo solo fonti pubbliche che lo consentono, con link all&apos;annuncio
+              originale. Niente login automatici, CAPTCHA aggirati o rotazione di proxy.
+            </p>
+          </li>
+          <li className="border-t border-rule pt-5">
+            <p className="text-[15px] font-semibold text-ink">
+              L&apos;AI propone, tu approvi
+            </p>
+            <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
+              Il testo del CV viene inviato a un provider di modelli linguistici esterno per
+              estrarre il profilo e preparare adattamento e lettera. Ogni modifica resta una
+              proposta finché non la approvi.
+            </p>
+          </li>
+        </ul>
       </section>
 
       <footer className="mx-auto w-full max-w-[1080px] px-5 py-10 sm:px-8">

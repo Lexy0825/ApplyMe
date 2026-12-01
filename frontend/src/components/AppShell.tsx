@@ -93,9 +93,13 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
 const ONBOARDING_SKIPPED = "applyme:onboarding-skipped";
 
 function FirstRunRedirect() {
+  const location = useLocation();
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  // La pagina prezzi resta raggiungibile anche prima dell'onboarding.
+  const skip = location.pathname === "/prezzi";
 
   useEffect(() => {
+    if (skip) return;
     if (sessionStorage.getItem(ONBOARDING_SKIPPED) === "1") return;
     let alive = true;
     void Promise.all([api.listCvVersions(), api.getProfile()])
@@ -112,9 +116,9 @@ function FirstRunRedirect() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [skip]);
 
-  return needsOnboarding ? <Navigate to="/benvenuto" replace /> : null;
+  return needsOnboarding && !skip ? <Navigate to="/benvenuto" replace /> : null;
 }
 
 export function AppShell() {

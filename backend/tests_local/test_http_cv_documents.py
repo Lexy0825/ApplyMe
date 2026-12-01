@@ -128,6 +128,37 @@ def test_manual_version_creation_replays_with_the_same_idempotency_key(
     assert len(fake_db.tables["cv_versions"]) == 1
 
 
+def test_parse_reads_the_cv_locally_when_the_pdf_service_is_down(
+    cv_client, rsa_private_pem, monkeypatch
+):
+    from pathlib import Path
+
+    fake_db: FakeSupabase = cv_client.fake_db
+    path = _seed_document(fake_db)
+    demo_pdf = Path(__file__).resolve().parents[2] / "docs" / "demo" / "00-cv-di-partenza.pdf"
+    fake_db.storage.from_(BUCKET).objects[path] = demo_pdf.read_bytes()
+
+    from app.pdf_agent import PdfAgentUnavailable
+
+    class Down:
+        def extract(self, *_args, **_kwargs):
+            raise PdfAgentUnavailable("The PDF Agent timed out.", transient=True)
+
+    monkeypatch.setattr("app.pdf_agent.get_pdf_agent_client", lambda: Down())
+
+    response = cv_client.post(
+        f"/v1/cv/documents/{DOCUMENT_ID}/parse",
+        headers=_headers(rsa_private_pem),
+    )
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["content"]["basics"]["name"] == "Giulia Ferrari"
+    version = fake_db.tables["cv_versions"][0]
+    assert version["provenance"]["source"] == "pdf_local"
+    assert any("lettore interno" in warning for warning in version["provenance"]["warnings"])
+
+
 def test_new_cv_is_registered(cv_client, rsa_private_pem):
     fake_db: FakeSupabase = cv_client.fake_db
     path = f"{USER_ID}/33333333-3333-3333-3333-333333333333/CV.pdf"

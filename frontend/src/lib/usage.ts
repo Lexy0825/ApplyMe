@@ -136,6 +136,12 @@ export function usageSummary(item: UsageItem, resetsAt?: string): string {
 /** Messaggio quando il limite è raggiunto: spiega perché e quando riparte. */
 export function limitReachedMessage(kind: UsageKind, item: UsageItem, resetsAt?: string): string {
   if (isCreditKind(kind)) {
+    if (item.limit <= 0) {
+      return `Il piano Gratis non include crediti AI: ${usageNoun(
+        kind,
+        1,
+      )} richiede un pacchetto. Ricerca e invio restano gratuiti.`;
+    }
     const reset = formatResetDate(resetsAt);
     return `Hai finito i crediti AI di questo mese. Si azzerano il 1° del mese${
       reset ? ` (${reset})` : ""

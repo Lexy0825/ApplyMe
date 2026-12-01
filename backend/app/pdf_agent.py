@@ -98,6 +98,8 @@ class PdfExtraction:
     warnings: list[str] = field(default_factory=list)
     pages: int = 0
     ocr_used: bool = False
+    # "pdf_agent" dal servizio esterno, "pdf_local" dal lettore interno.
+    reader: str = "pdf_agent"
 
     @property
     def is_scanned(self) -> bool:

@@ -446,6 +446,7 @@ def parse_document(
     _rate: Annotated[None, Depends(user_rate_limit("llm"))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> CvVersionOut:
+    from app.cv_local import LocalPdfError, extract_cv_local
     from app.integrations.storage import download_object
     from app.pdf_agent import PdfAgentError, get_pdf_agent_client, to_api_error
 
@@ -457,13 +458,26 @@ def parse_document(
         )
 
         client = get_pdf_agent_client()
+        reader = "pdf_agent"
         try:
             extraction = client.extract(
                 pdf_bytes,
                 filename=document.get("original_filename") or "cv.pdf",
             )
         except PdfAgentError as exc:
-            raise to_api_error(exc) from exc
+            # Il servizio PDF è la strada principale; se non risponde il CV si
+            # legge comunque qui, con le stesse euristiche e senza OCR.
+            try:
+                extraction = extract_cv_local(pdf_bytes)
+            except LocalPdfError:
+                raise to_api_error(exc) from exc
+            reader = extraction.reader
+
+        warnings = list(extraction.warnings)
+        if reader != "pdf_agent":
+            warnings.append(
+                "CV letto dal lettore interno: il servizio PDF non era raggiungibile."
+            )
 
         repo = CvVersionRepository(service, str(user.user_id))
         row = repo.create_version(
@@ -474,10 +488,10 @@ def parse_document(
                 "status": "draft",
                 "change_summary": "Estrazione dal PDF originale",
                 "provenance": {
-                    "source": "pdf_agent",
+                    "source": reader,
                     "pages": extraction.pages,
                     "ocr_used": extraction.ocr_used,
-                    "warnings": extraction.warnings,
+                    "warnings": warnings,
                     "references": extraction.provenance[:50],
                     "sha256": hashlib.sha256(pdf_bytes).hexdigest(),
                     "parsed_at": to_iso(utcnow()),

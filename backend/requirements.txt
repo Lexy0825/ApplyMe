@@ -24,7 +24,9 @@ certifi==2026.10.23
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
     # via cryptography
 charset-normalizer==3.5.2
-    # via requests
+    # via
+    #   pdfminer-six
+    #   requests
 click==8.5.1
     # via
     #   flask
@@ -38,6 +40,7 @@ cryptography==50.0.2
     # via
     #   firebase-admin
     #   google-auth
+    #   pdfminer-six
     #   pyjwt
 deprecation==2.1.0
     # via
@@ -153,6 +156,12 @@ opentelemetry-api==1.45.2
     #   google-api-core
 packaging==26.3
     # via deprecation
+pdfminer-six==20260107
+    # via pdfplumber
+pdfplumber==0.11.11
+    # via applyme-backend
+pillow==13.0.0
+    # via pdfplumber
 postgrest==2.34.1
     # via supabase
 propcache==0.5.4
@@ -195,6 +204,8 @@ pyjwt==2.15.1
     #   firebase-admin
     #   firebase-functions
     #   supabase-auth
+pypdfium2==5.15.2
+    # via pdfplumber
 python-dotenv==1.2.4
     # via
     #   pydantic-settings

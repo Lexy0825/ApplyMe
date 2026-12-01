@@ -116,7 +116,7 @@ def test_usage_lists_every_kind_with_the_beta_limits(seeded, rsa_private_pem) ->
     assert body["period"]["resets_at"]
     assert body["credits"] == {
         "used": 0,
-        "limit": 3,
+        "limit": 0,
         "resets_at": body["credits"]["resets_at"],
     }
     items = {item["kind"]: item for item in body["items"]}
@@ -133,8 +133,22 @@ def test_usage_lists_every_kind_with_the_beta_limits(seeded, rsa_private_pem) ->
     assert items["send"]["daily_limit"] == 10
 
 
-def test_a_tailoring_consumes_one_use(seeded, rsa_private_pem) -> None:
-    client = seeded()
+def test_a_tailoring_consumes_one_use(quota_env, rsa_private_pem) -> None:
+    # Il piano Gratis non include crediti: qui il pool è 3 per misurare l'uso.
+    client = quota_env(AI_CREDITS_FREE="3")
+    client.fake_db.tables["jobs"] = [
+        {"id": "11111111-1111-1111-1111-111111111111", "title": "Backend", "company": "Acme"}
+    ]
+    client.fake_db.tables["cv_versions"] = [
+        {
+            "id": "22222222-2222-2222-2222-222222222222",
+            "user_id": USER_ID,
+            "document_id": "doc-1",
+            "version_no": 1,
+            "status": "approved",
+            "content": {"basics": {"name": "Giulia"}},
+        }
+    ]
     headers = _headers(rsa_private_pem)
 
     assert _tailor(client, headers).status_code == 201
@@ -210,8 +224,21 @@ def test_the_profile_plan_sets_the_credit_pool() -> None:
     assert snapshot["limit"] == 40
 
 
-def test_an_idempotent_retry_does_not_consume_twice(seeded, rsa_private_pem) -> None:
-    client = seeded()
+def test_an_idempotent_retry_does_not_consume_twice(quota_env, rsa_private_pem) -> None:
+    client = quota_env(AI_CREDITS_FREE="3")
+    client.fake_db.tables["jobs"] = [
+        {"id": "11111111-1111-1111-1111-111111111111", "title": "Backend", "company": "Acme"}
+    ]
+    client.fake_db.tables["cv_versions"] = [
+        {
+            "id": "22222222-2222-2222-2222-222222222222",
+            "user_id": USER_ID,
+            "document_id": "doc-1",
+            "version_no": 1,
+            "status": "approved",
+            "content": {"basics": {"name": "Giulia"}},
+        }
+    ]
     headers = _headers(rsa_private_pem)
 
     first = _tailor(client, headers, key="retry-1")
@@ -220,7 +247,7 @@ def test_an_idempotent_retry_does_not_consume_twice(seeded, rsa_private_pem) -> 
     assert first.status_code == 201, first.text
     assert second.status_code == 201, second.text
     assert first.json()["id"] == second.json()["id"]
-    events = seeded.db.tables["usage_events"]
+    events = client.fake_db.tables["usage_events"]
     assert len(events) == 1
     usage = client.get("/v1/usage", headers=headers).json()
     assert next(i for i in usage["items"] if i["kind"] == "tailoring")["used"] == 1
@@ -233,7 +260,7 @@ def test_the_compat_usage_alias_answers_the_same_shape(seeded, rsa_private_pem) 
 
     assert response.status_code == 200, response.text
     assert response.json()["plan"] == "free"
-    assert response.json()["credits"]["limit"] == 3
+    assert response.json()["credits"]["limit"] == 0
     assert len(response.json()["items"]) == 5
 
 

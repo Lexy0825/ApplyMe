@@ -99,7 +99,7 @@ function Plans() {
           {plan.credits === 0 ? (
             <p className="mt-4 rounded-xl border border-alert/30 bg-alert-soft/40 px-3 py-2.5 text-[12px] leading-snug text-ink">
               <strong className="font-semibold">Nessun credito AI gratuito.</strong> Adattamento del
-              CV e lettera richiedono un pacchetto. Durante la beta ne hai 3 al mese per provare.
+              CV e lettera richiedono un pacchetto: ricerca, profilo e invio restano gratuiti.
             </p>
           ) : null}
         </article>

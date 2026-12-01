@@ -143,8 +143,9 @@ class Settings(BaseSettings):
     quota_daily_send: int = 10
 
     # Monthly AI credit pool per plan. Tailoring and letter each cost credits;
-    # there is no purchase flow: extra credits are granted by an admin script.
-    ai_credits_free: int = 3
+    # the free plan includes none (the pricing page says so) and there is no
+    # purchase flow: extra credits are granted by an admin script.
+    ai_credits_free: int = 0
     ai_credits_pack: int = 5
     ai_credits_pass: int = 40
     ai_credits_cost_tailoring: int = 1

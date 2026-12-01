@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import html
+import re
 import warnings
 from collections.abc import Mapping
 from io import BytesIO
@@ -59,7 +60,7 @@ p { margin: 0 0 1mm; }
 .dates { color: #555; font-size: 9pt; }
 ul { margin: 1mm 0 2mm 5mm; padding: 0; }
 li { margin: 0 0 0.8mm; }
-table.head { width: 100%; border-collapse: collapse; margin: 0 0 2mm; }
+table.head { width: 100%; margin: 0 0 2mm; }
 table.head td { vertical-align: top; padding: 0; border: none; }
 td.head-photo { width: 30mm; text-align: right; }
 img.photo { width: 28mm; border: 0.6pt solid #999; }
@@ -86,9 +87,25 @@ _REPLACEMENTS = {
     "\u202f": " ",
     "\u2009": " ",
     "\u200b": "",
+    # I font base-14 sono WinAnsi: senza questa mappa l'euro esce come carattere
+    # sostitutivo e le virgolette tipografiche come simboli sbagliati.
+    "\u20ac": "EUR",
+    "\u2018": "'",
+    "\u2019": "'",
+    "\u201c": '"',
+    "\u201d": '"',
+    "\u2026": "...",
+    "\u2022": "-",
+    "\u00b7": ".",
 }
 
 _TRANSLATION = str.maketrans(_REPLACEMENTS)
+
+# Emoji e pittogrammi non hanno un glifo: nel PDF uscirebbero come quadratini.
+# Si tolgono invece di lasciare rumore grafico nel documento.
+_NO_GLYPH_RE = re.compile(
+    "[\U0001F000-\U0001FAFF\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u200D]"
+)
 
 
 def _esc(value: Any) -> str:
@@ -98,7 +115,7 @@ def _esc(value: Any) -> str:
 def _text(value: Any) -> str:
     if value is None:
         return ""
-    return str(value).translate(_TRANSLATION).strip()
+    return _NO_GLYPH_RE.sub("", str(value).translate(_TRANSLATION)).strip()
 
 
 def _as_dict(value: Any) -> Mapping[str, Any]:

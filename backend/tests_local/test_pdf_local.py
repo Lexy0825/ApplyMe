@@ -56,6 +56,21 @@ def test_render_pdf_produces_a_readable_cv() -> None:
     assert "FastAPI" in text
 
 
+def test_render_pdf_keeps_euro_and_drops_emoji() -> None:
+    pages, text = _text(
+        render_pdf(
+            {
+                "basics": {"name": "Test Simboli"},
+                "work": [{"role": "Dev", "company": "ACME", "highlights": ["RAL 50.000 € 🚀"]}],
+            },
+            "modern",
+        )
+    )
+    assert pages == 1
+    assert "50.000 EUR" in text
+    assert "\U0001f680" not in text
+
+
 def test_render_pdf_produces_a_letter() -> None:
     pages, text = _text(
         render_pdf(

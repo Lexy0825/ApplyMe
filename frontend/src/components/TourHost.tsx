@@ -64,7 +64,7 @@ const APP_STEPS: TourStep[] = [
   },
   {
     id: "search-filters",
-    title: "Filtra senza rumore",
+    title: "Filtra i risultati",
     body: "Parole chiave, località, modalità di lavoro e competenze restringono i risultati. Le fonti sono sempre esplicite.",
     target: '[data-tour="search-filters"]',
     route: "/ricerca",

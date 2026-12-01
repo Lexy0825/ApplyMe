@@ -109,10 +109,7 @@ export default function Landing() {
         data-reveal
         className="mx-auto w-full max-w-[1080px] px-5 pb-14 pt-8 sm:px-8 sm:pt-14"
       >
-        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-ink-soft">
-          Candidature, non scommesse
-        </p>
-        <h1 className="mt-5 max-w-[20ch] font-serif text-[clamp(36px,6vw,62px)] leading-[1.02] tracking-[-0.04em] text-ink">
+        <h1 className="max-w-[20ch] font-serif text-[clamp(36px,6vw,62px)] leading-[1.02] tracking-[-0.04em] text-ink">
           Prepara candidature su misura, decidi tu cosa inviare.
         </h1>
         <p className="mt-6 max-w-[58ch] text-[16px] leading-[1.7] text-ink-soft sm:text-[17px]">

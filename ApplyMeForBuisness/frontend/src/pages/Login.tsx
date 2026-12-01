@@ -36,15 +36,12 @@ export default function Login() {
     <section className="auth-page">
       <div className="auth-aside">
         <p className="eyebrow">Area riservata</p>
-        <h1>Bentornato al desk.</h1>
+        <h1>Accedi al portale.</h1>
         <p>
-          Riprendi le bozze, controlla lo stato della verifica e riapri le
-          shortlist già calcolate.
+          Riprendi le bozze degli annunci, controlla lo stato della verifica
+          dell&apos;azienda e riapri le shortlist già calcolate, con il punteggio
+          e il motivo di ogni posizione.
         </p>
-        <div className="auth-quote">
-          <span>“</span>
-          La selezione è un filtro, non una scatola nera.
-        </div>
       </div>
       <div className="auth-card">
         <p className="eyebrow">Accedi</p>

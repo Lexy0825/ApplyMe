@@ -117,6 +117,36 @@ export const CANDIDATE_PLANS: CandidatePlan[] = [
   },
 ];
 
+export interface CandidateComparisonRow {
+  label: string;
+  free: string | boolean;
+  pack: string | boolean;
+  pass: string | boolean;
+}
+
+/** Confronto numerico dei tre piani consumer: una riga per differenza reale. */
+export const CANDIDATE_COMPARISON: CandidateComparisonRow[] = [
+  { label: "Prezzo", free: "0 €", pack: "4,90 €", pass: "12,90 €" },
+  { label: "Crediti AI inclusi", free: "3 al mese", pack: "5 in totale", pass: "40 in 30 giorni" },
+  { label: "Quando scadono", free: "fine del mese", pack: "non scadono", pass: "dopo 30 giorni" },
+  { label: "Ricerca annunci e dettaglio", free: true, pack: true, pass: true },
+  { label: "Punteggio di affinità spiegato", free: true, pack: true, pass: true },
+  { label: "Invio candidature dall'app", free: true, pack: true, pass: true },
+  { label: "Esportazione e cancellazione dei dati", free: true, pack: true, pass: true },
+  { label: "Adattamento CV (costo per annuncio)", free: "1 credito", pack: "1 credito", pass: "1 credito" },
+  { label: "Lettera di presentazione (costo)", free: "1 credito", pack: "1 credito", pass: "1 credito" },
+  { label: "Acquisto di altri crediti nell'app", free: false, pack: false, pass: false },
+  { label: "Assistenza prioritaria", free: false, pack: false, pass: false },
+];
+
+/** Quello che nessun piano compra: serve a togliere aspettative sbagliate. */
+export const NOT_INCLUDED = [
+  "Visibilità del tuo profilo alle aziende: da qui nessuna azienda può cercarti o contattarti.",
+  "Vendita dei tuoi dati o del CV: non esiste un catalogo di profili da cui pescare.",
+  "Colloqui o assunzioni garantite: paghi gli strumenti, non un risultato.",
+  "Invio automatico delle candidature: serve sempre il tuo clic su ogni invio.",
+];
+
 export const COACHING_OFFERS: CoachingOffer[] = [
   {
     id: "worth",

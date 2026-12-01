@@ -64,7 +64,9 @@ def send_application(
     settings: Annotated[Any, Depends(settings_dep)],
     _rate: Annotated[None, Depends(user_rate_limit("send"))],
 ) -> ApplicationOut:
-    from app.pdf_agent import PdfAgentError, get_pdf_agent_client, to_api_error
+    from app.pdf_agent import PdfAgentError, to_api_error
+    from app.pdf_local import LocalRenderError, render_pdf_with_fallback
+    from app.pdf_local import to_api_error as render_error
 
     job = JobRepository(client).get_job(payload.job_id)
     if not job:
@@ -107,10 +109,11 @@ def send_application(
     # quota is checked here, on the server, before either render starts.
     quota.consume(service, user_id=str(user.user_id), kind="send", settings=settings)
 
-    pdf_client = get_pdf_agent_client()
     try:
-        cv_pdf = pdf_client.render(version.get("content") or {}, template=payload.template)
-        letter_pdf = pdf_client.render(
+        cv_pdf, _reader = render_pdf_with_fallback(
+            version.get("content") or {}, template=payload.template
+        )
+        letter_pdf, _letter_reader = render_pdf_with_fallback(
             {
                 "kind": "cover_letter",
                 "text": letter.get("content") or "",
@@ -122,6 +125,8 @@ def send_application(
         )
     except PdfAgentError as exc:
         raise to_api_error(exc) from exc
+    except LocalRenderError as exc:
+        raise render_error(exc) from exc
 
     safe_name = "".join(ch for ch in str(name) if ch.isalnum() or ch in " ._-").strip()
     safe_name = safe_name or "Candidato"

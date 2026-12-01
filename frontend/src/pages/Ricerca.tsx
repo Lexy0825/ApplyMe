@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/Button";
 import { UsageBlockedNote, UsageHint, usageAllows } from "../components/UsageMeter";
 import { EmptyState } from "../components/EmptyState";
@@ -144,6 +144,7 @@ function withProposal(
 
 export default function Ricerca() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const initialQuery = searchParams.get("q") ?? "";
   const [form, setForm] = useState<SearchFilters>(emptyFilters(initialQuery));
   const [applied, setApplied] = useState<SearchFilters>(form);
@@ -154,6 +155,12 @@ export default function Ricerca() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [liveSources, setLiveSources] = useState<JobSource[] | null>(null);
+  const [manualUrl, setManualUrl] = useState("");
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualCompany, setManualCompany] = useState("");
+  const [manualText, setManualText] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
   const { savedJobIds, toggleSaved } = useAppState();
 
   // Catalogo delle fonti attive: le fonti spente o di sola fixture non devono
@@ -327,6 +334,36 @@ export default function Ricerca() {
     }
   }
 
+  /**
+   * Annuncio già trovato dall'utente: il backend legge il link (o il testo
+   * incollato) e lo registra, poi si apre il dettaglio da cui parte
+   * l'adattamento del CV, che consuma i crediti AI.
+   */
+  async function importManualJob(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setManualError(null);
+    if (!manualUrl.trim() && !manualText.trim()) {
+      setManualError("Incolla il link dell'annuncio oppure il suo testo.");
+      return;
+    }
+    setManualBusy(true);
+    try {
+      const job = await api.addManualJob({
+        url: manualUrl,
+        title: manualTitle,
+        company: manualCompany,
+        description: manualText,
+      });
+      navigate(`/annunci/${job.id}`);
+    } catch (cause) {
+      setManualError(
+        cause instanceof Error ? cause.message : "Non è stato possibile aggiungere l'annuncio.",
+      );
+    } finally {
+      setManualBusy(false);
+    }
+  }
+
   const resultCount = jobs.length;
   const impact = result?.filterImpact;
   const counts = impact?.byFilter ?? {};
@@ -383,7 +420,89 @@ export default function Ricerca() {
         description="Trova ruoli in linea con il tuo CV, con filtri che puoi modificare."
       />
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-rule py-3">
+      <section
+        aria-labelledby="annuncio-trovato"
+        className="mt-5 rounded-2xl border border-rule bg-surface p-5 sm:p-6"
+      >
+        <h2 id="annuncio-trovato" className="text-[15px] font-medium">
+          Hai già trovato un annuncio?
+        </h2>
+        <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-ink-soft">
+          Incolla il link dell'annuncio: lo apriamo, ne leggiamo il testo e lo prepariamo per
+          l'adattamento di CV, esperienze e lettera. I crediti AI si usano quando generi la
+          proposta, non per aggiungere il link.
+        </p>
+        <form onSubmit={importManualJob} className="mt-4 space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="sm:flex-1">
+              <Field
+                label="Link dell'annuncio"
+                htmlFor="manual-url"
+                hint="LinkedIn, sito dell'azienda, bacheca o portale."
+              >
+                <TextInput
+                  id="manual-url"
+                  type="url"
+                  value={manualUrl}
+                  onChange={(event) => setManualUrl(event.target.value)}
+                  placeholder="https://…"
+                />
+              </Field>
+            </div>
+            <Button type="submit" disabled={manualBusy} data-testid="manual-job-submit">
+              {manualBusy ? "Apro l'annuncio…" : "Apri e adatta"}
+            </Button>
+          </div>
+          <details className="text-[12px] text-ink-soft">
+            <summary className="cursor-pointer select-none">
+              La pagina non è leggibile? Incolla il testo dell'annuncio
+            </summary>
+            <div className="mt-3 space-y-3">
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="Titolo" htmlFor="manual-title" hint="Facoltativo se il link funziona.">
+                  <TextInput
+                    id="manual-title"
+                    value={manualTitle}
+                    onChange={(event) => setManualTitle(event.target.value)}
+                    placeholder="es. Senior Backend Engineer"
+                  />
+                </Field>
+                <Field label="Azienda" htmlFor="manual-company" hint="Facoltativa.">
+                  <TextInput
+                    id="manual-company"
+                    value={manualCompany}
+                    onChange={(event) => setManualCompany(event.target.value)}
+                    placeholder="es. Northwind Data"
+                  />
+                </Field>
+              </div>
+              <Field
+                label="Testo dell'annuncio"
+                htmlFor="manual-text"
+                hint="Incolla la descrizione: è quello che l'agente legge per adattare il CV."
+              >
+                <textarea
+                  id="manual-text"
+                  rows={5}
+                  value={manualText}
+                  onChange={(event) => setManualText(event.target.value)}
+                  className={inputClass}
+                  placeholder="Incolla qui il testo dell'annuncio…"
+                />
+              </Field>
+            </div>
+          </details>
+        </form>
+        {manualError ? (
+          <div className="mt-3">
+            <Note tone="error" title="Annuncio non aggiunto">
+              {manualError}
+            </Note>
+          </div>
+        ) : null}
+      </section>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 py-3">
         <div className="text-[12px] text-ink-soft">
           {!prefsReady ? (
             "Carico i filtri proposti dal profilo…"
@@ -441,7 +560,7 @@ export default function Ricerca() {
       <form
         onSubmit={handleSubmit}
         data-tour="search-filters"
-        className="space-y-6 border-b border-rule py-5"
+        className="space-y-6 py-5"
       >
         <div className="grid gap-4 lg:grid-cols-3">
           <Field label="Parole chiave" htmlFor="keywords" hint="Ruolo, competenza o titolo.">
@@ -635,7 +754,7 @@ export default function Ricerca() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-4">
+        <div className="flex flex-wrap items-center gap-2 pt-2">
           <span className="text-[12px] font-medium text-ink-soft">Fonti</span>
           {visibleSources.map((source) => (
             <FilterChip

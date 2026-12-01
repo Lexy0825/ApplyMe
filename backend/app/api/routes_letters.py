@@ -198,7 +198,9 @@ def render_letter(
     client: Annotated[Any, Depends(user_client)],
     settings: Annotated[Any, Depends(settings_dep)],
 ) -> Response:
-    from app.pdf_agent import PdfAgentError, get_pdf_agent_client, to_api_error
+    from app.pdf_agent import PdfAgentError, to_api_error
+    from app.pdf_local import LocalRenderError, render_pdf_with_fallback
+    from app.pdf_local import to_api_error as render_error
 
     row = CoverLetterRepository(client, str(user.user_id)).get(letter_id, columns=LETTER_COLUMNS)
     if not row:
@@ -210,7 +212,7 @@ def render_letter(
         str(row["cv_version_id"])
     ) or {}
     try:
-        pdf_bytes = get_pdf_agent_client().render(
+        pdf_bytes, _reader = render_pdf_with_fallback(
             {
                 "kind": "cover_letter",
                 "text": row["content"],
@@ -221,4 +223,6 @@ def render_letter(
         )
     except PdfAgentError as exc:
         raise to_api_error(exc) from exc
+    except LocalRenderError as exc:
+        raise render_error(exc) from exc
     return Response(content=pdf_bytes, media_type="application/pdf")

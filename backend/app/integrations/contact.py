@@ -175,6 +175,16 @@ def _read_page(url: str) -> tuple[str, str]:
     raise ContactLookupError("troppi redirect")
 
 
+def read_public_page(url: str) -> tuple[str, str]:
+    """Punto d'ingresso pubblico per scaricare una pagina in sicurezza."""
+    return _read_page(url)
+
+
+def page_text(markup: str) -> str:
+    """Testo leggibile da un frammento HTML (entità risolte, spazi compattati)."""
+    return _page_text(markup)
+
+
 def _content(page: str) -> str:
     """Testo utile: il corpo dell'annuncio, non header e footer del portale.
 

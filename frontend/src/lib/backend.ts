@@ -66,6 +66,7 @@ const SOURCE_LABELS: Record<string, JobSource> = {
   inpa: "inPA",
   indeed: "Indeed",
   linkedin: "LinkedIn",
+  manual: "Manuale",
 };
 
 function sourceFromId(sourceId: string): JobSource {

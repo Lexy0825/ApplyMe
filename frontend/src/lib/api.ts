@@ -329,6 +329,7 @@ const SOURCE_LABELS: Record<string, JobSource> = {
   inpa: "inPA",
   indeed: "Indeed",
   linkedin: "LinkedIn",
+  manual: "Manuale",
 };
 
 /** Nome mostrato → id del backend: non sempre basta il minuscolo. */
@@ -342,6 +343,7 @@ const SOURCE_IDS: Record<JobSource, string> = {
   inPA: "inpa",
   Indeed: "indeed",
   LinkedIn: "linkedin",
+  Manuale: "manual",
 };
 
 function sourceId(source: JobSource): string {
@@ -576,6 +578,32 @@ export const api = {
       inactiveSources: inactiveSources.length > 0 ? inactiveSources : undefined,
       filterImpact,
     };
+  },
+
+  /**
+   * Registra un annuncio già trovato dall'utente: il backend legge il link (o
+   * usa il testo incollato) e lo rende disponibile al flusso di adattamento.
+   */
+  async addManualJob(payload: {
+    url?: string;
+    title?: string;
+    company?: string;
+    description?: string;
+  }): Promise<Job> {
+    const row = await request<BackendJobOut>(
+      "/api/jobs/manual",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          url: payload.url?.trim() || null,
+          title: payload.title?.trim() || null,
+          company: payload.company?.trim() || null,
+          description: payload.description?.trim() || null,
+        }),
+      },
+      60000,
+    );
+    return mapJobOut(row);
   },
 
   async getJob(id: string): Promise<ApiResult<Job | null>> {

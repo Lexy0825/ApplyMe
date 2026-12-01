@@ -524,7 +524,9 @@ def render_version(
     template: Literal["classic", "modern", "compact"] = "modern",
 ) -> Response:
     """Rende una versione del CV in PDF: sempre un documento nuovo, mai un sovrascrittura."""
-    from app.pdf_agent import PdfAgentError, get_pdf_agent_client, to_api_error
+    from app.pdf_agent import PdfAgentError, to_api_error
+    from app.pdf_local import LocalRenderError, render_pdf_with_fallback
+    from app.pdf_local import to_api_error as render_error
 
     row = CvVersionRepository(client, str(user.user_id)).get(version_id, columns=VERSION_COLUMNS)
     if not row:
@@ -534,7 +536,9 @@ def render_version(
         raise errors.conflict("La versione del CV è vuota: non c'è nulla da rendere.")
 
     try:
-        pdf_bytes = get_pdf_agent_client().render(content, template=template)
+        pdf_bytes, _reader = render_pdf_with_fallback(content, template=template)
     except PdfAgentError as exc:
         raise to_api_error(exc) from exc
+    except LocalRenderError as exc:
+        raise render_error(exc) from exc
     return Response(content=pdf_bytes, media_type="application/pdf")

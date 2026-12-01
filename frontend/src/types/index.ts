@@ -40,7 +40,9 @@ export type JobSource =
   | "Arbeitnow"
   | "inPA"
   | "LinkedIn"
-  | "Indeed";
+  | "Indeed"
+  /** Annuncio aggiunto dall'utente con un link trovato altrove. */
+  | "Manuale";
 export type FactKind = "skill" | "experience" | "education" | "language" | "link";
 export type FactSource = "cv" | "link" | "manual" | "llm_inferred";
 

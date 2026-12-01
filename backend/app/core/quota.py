@@ -62,11 +62,35 @@ def credit_cost(kind: str, settings: Settings) -> int:
     return max(1, int(table[kind]))
 
 
+def _plan_for_user(client: Any, user_id: str) -> str | None:
+    """Piano dell'utente letto dal profilo.
+
+    La funzione SQL ``ai_credits_summary`` è sbagliata nella versione applicata
+    (legge ``profiles.id`` invece di ``profiles.user_id``, quindi ogni account
+    risulta ``free``): il piano lo legge il backend, così un account con un
+    piano a pagamento non resta senza crediti.
+    """
+    try:
+        rows = (
+            client.table("profiles")
+            .select("plan")
+            .eq("user_id", str(user_id))
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:  # noqa: BLE001 - un piano non letto vale il default
+        logger.warning("plan_lookup_failed", extra={"reason": exc.__class__.__name__})
+        return None
+    return str(rows[0].get("plan") or "") or None if rows else None
+
+
 def credits_snapshot(client: Any, *, user_id: str, settings: Settings) -> dict[str, Any]:
     """``plan``, ``used``, ``limit`` and ``resets_at`` for the AI credit pool."""
     rows = _rpc_rows(client, "ai_credits_summary", {"p_user_id": str(user_id)})
     row = rows[0] if rows else {}
-    plan = str(row.get("plan") or DEFAULT_PLAN)
+    plan = _plan_for_user(client, user_id) or str(row.get("plan") or DEFAULT_PLAN)
     return {
         "plan": plan,
         "used": int(row.get("used") or 0),

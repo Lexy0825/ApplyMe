@@ -23,6 +23,7 @@ from app.api.deps import (
     user_client,
     user_rate_limit,
 )
+from app.api.routes_jobs import ManualJobIn, create_manual_job_row
 from app.api.routes_usage import usage_payload
 from app.api.serializers import cv_version_out, job_out
 from app.db.repositories.applications import ApplicationRepository
@@ -230,6 +231,28 @@ def compat_search(
         "run_id": str(final["id"]),
         "run_state": final.get("state"),
     }
+
+
+@router.post("/jobs/manual", summary="Add a listing the user already found")
+def compat_add_manual_job(
+    payload: ManualJobIn,
+    user: Annotated[Any, Depends(require_user)],
+    service: Annotated[Any, Depends(service_client)],
+    client: Annotated[Any, Depends(user_client)],
+    _rate: Annotated[None, Depends(user_rate_limit("search"))],
+) -> dict[str, Any]:
+    from app.core import errors
+    from app.integrations.manual_job import ManualJobError
+
+    try:
+        row = create_manual_job_row(service, payload)
+    except ManualJobError as exc:
+        raise errors.ApiError(
+            422, errors.VALIDATION_ERROR, str(exc), details={"field": "url"}
+        ) from exc
+    saved = SavedJobRepository(client, str(user.user_id)).saved_ids()
+    payload_out = job_out(row, saved=str(row["id"]) in saved).model_dump(mode="json")
+    return payload_out | {"match": None}
 
 
 @router.get("/jobs/{job_id}", summary="One job in the frontend's view model")

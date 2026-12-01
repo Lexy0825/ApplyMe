@@ -181,6 +181,8 @@ export interface BackendCvVersion {
   versionNo?: number | null;
   parent_version_id?: string | null;
   job_id?: string | null;
+  jobTitle?: string | null;
+  jobCompany?: string | null;
   created_at?: string | null;
   approved_at?: string | null;
   provenance?: { pages?: unknown; ocr_used?: unknown; warnings?: unknown } | null;
@@ -344,6 +346,8 @@ export function mapCvVersion(row: BackendCvVersion): CvVersion {
     versionNo,
     status: cvStatus(row.status),
     jobId: row.jobId ?? row.job_id ?? undefined,
+    jobTitle: row.jobTitle?.trim() || undefined,
+    jobCompany: row.jobCompany?.trim() || undefined,
     createdAt: row.createdAt ?? row.created_at ?? "",
     approvedAt: row.approvedAt ?? row.approved_at ?? undefined,
     parseMeta: provenance

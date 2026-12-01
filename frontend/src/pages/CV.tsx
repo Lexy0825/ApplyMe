@@ -13,10 +13,16 @@ import useAsync from "../lib/useAsync";
 import { cn } from "../lib/cn";
 
 export default function CV() {
-  const { data: result, loading, error } = useAsync("cv-versions", () => api.listCvVersions());
+  const [reloadToken, setReloadToken] = useState(0);
+  const { data: result, loading, error } = useAsync(`cv-versions:${reloadToken}`, () =>
+    api.listCvVersions(),
+  );
   const [selectedId, setSelectedId] = useState("");
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState("");
+  const [pdfSource, setPdfSource] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const versions = result?.data ?? [];
   const source = result?.source ?? "api";
@@ -26,12 +32,42 @@ export default function CV() {
     if (!selected) return;
     setPdfBusy(true);
     setPdfError("");
+    setPdfSource("");
     try {
-      await api.downloadCvPdf(selected.id, "cv-applyme.pdf");
+      const source = await api.downloadCvPdf(selected.id, "cv-applyme.pdf");
+      setPdfSource(source);
     } catch (cause) {
       setPdfError(cause instanceof Error ? cause.message : "Il PDF non è disponibile.");
     } finally {
       setPdfBusy(false);
+    }
+  }
+
+  /**
+   * Elimina solo la versione aperta: le altre versioni del documento restano.
+   * La conferma evita di cancellare per un clic accidentale.
+   */
+  async function deleteVersion() {
+    if (!selected) return;
+    if (
+      !window.confirm(
+        `Eliminare «${selected.label}»? Le altre versioni del CV restano disponibili.`,
+      )
+    ) {
+      return;
+    }
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      await api.deleteCvVersion(selected.id);
+      setSelectedId("");
+      setReloadToken((value) => value + 1);
+    } catch (cause) {
+      setDeleteError(
+        cause instanceof Error ? cause.message : "Non è stato possibile eliminare la versione.",
+      );
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -122,6 +158,18 @@ export default function CV() {
                     Versione {selected.versionNo}, creata il {formatDate(selected.createdAt)}
                     {selected.approvedAt ? `, approvata il ${formatDate(selected.approvedAt)}` : ""}.
                   </p>
+                  {selected.jobId ? (
+                    <p className="mt-1 text-[12px] text-ink-soft">
+                      Creata dall'annuncio{" "}
+                      <Link
+                        to={`/annunci/${selected.jobId}`}
+                        className="font-medium text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
+                      >
+                        «{selected.jobTitle || "annuncio"}»
+                      </Link>
+                      {selected.jobCompany ? ` — ${selected.jobCompany}` : ""}.
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -140,6 +188,14 @@ export default function CV() {
                       Confronta con l'annuncio
                     </Link>
                   ) : null}
+                  <button
+                    type="button"
+                    onClick={() => void deleteVersion()}
+                    disabled={deleteBusy}
+                    className={buttonClass({ variant: "ghost", size: "sm" })}
+                  >
+                    {deleteBusy ? "Elimino…" : "Elimina versione"}
+                  </button>
                 </div>
               </div>
 
@@ -147,6 +203,23 @@ export default function CV() {
                 <div className="mb-4">
                   <Note tone="error" title="PDF non generato">
                     {pdfError}
+                  </Note>
+                </div>
+              ) : null}
+
+              {deleteError ? (
+                <div className="mb-4">
+                  <Note tone="error" title="Versione non eliminata">
+                    {deleteError}
+                  </Note>
+                </div>
+              ) : null}
+
+              {pdfSource === "pdf_local" ? (
+                <div className="mb-4">
+                  <Note title="PDF dal renderer interno">
+                    Il servizio PDF non era raggiungibile: il documento è stato generato
+                    nel backend con lo stesso layout, non è una copia dell'originale.
                   </Note>
                 </div>
               ) : null}

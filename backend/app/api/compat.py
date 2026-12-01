@@ -26,7 +26,8 @@ from app.api.deps import (
 from app.api.routes_jobs import ManualJobIn, create_manual_job_row
 from app.api.routes_usage import usage_payload
 from app.api.serializers import cv_version_out, job_out
-from app.db.repositories.applications import ApplicationRepository
+from app.core.time import to_iso, utcnow
+from app.db.repositories.applications import APPLICATION_COLUMNS, ApplicationRepository
 from app.db.repositories.cv import VERSION_COLUMNS, CvVersionRepository
 from app.db.repositories.jobs import JobRepository, SavedJobRepository
 from app.db.repositories.letters import LETTER_COLUMNS
@@ -34,7 +35,7 @@ from app.db.repositories.matches import MatchRepository
 from app.db.repositories.profiles import ProfileFactRepository, ProfileRepository
 from app.integrations.contact import contact_for_url
 from app.models.cv import CvVersionOut
-from app.models.enums import RunKind, TailoringStatus
+from app.models.enums import ApplicationStatus, RunKind, TailoringStatus
 from app.models.jobs import JobSearchFilters
 from app.orchestration.runner import Orchestrator
 
@@ -44,6 +45,53 @@ TAILORING_COLUMNS = (
     "id,job_id,base_version_id,status,proposal,warnings,produced_version_id,run_id,"
     "created_at,decided_at"
 )
+
+
+class ApplicationStatusIn(BaseModel):
+    """Status change recorded by the application tracker."""
+
+    status: ApplicationStatus
+    note: str | None = Field(default=None, max_length=1000)
+
+
+def _application_view(
+    repo: ApplicationRepository, row: dict[str, Any], job: dict[str, Any]
+) -> dict[str, Any]:
+    events = repo.events(row["id"])
+    status = str(row.get("status") or "draft")
+    next_action = {
+        "draft": "Completa CV e lettera, poi invia la candidatura.",
+        "ready": "CV e lettera sono pronti: invia la candidatura.",
+        "submitted_manually": "Candidatura inviata: attendi il riscontro.",
+        "interviewing": "Colloquio in corso: prepara i dettagli e ringrazia.",
+        "offer": "Offerta ricevuta: valuta i termini prima di rispondere.",
+        "rejected": "Risposta negativa: archivia e riparti da un altro annuncio.",
+        "withdrawn": "Candidatura ritirata: nessuna azione richiesta.",
+        "archived": "Candidatura archiviata: nessuna azione richiesta.",
+    }.get(status, "Aggiorna lo stato quando ricevi una risposta.")
+    if (row.get("review_status") or "") == "requested":
+        next_action = "Revisione finale richiesta: attendi il riscontro prima di inviare."
+    return {
+        "id": row["id"],
+        "jobId": row["job_id"],
+        "company": job.get("company") or "Azienda non indicata",
+        "role": job.get("title") or "Ruolo non indicato",
+        "status": status,
+        "updatedAt": row.get("updated_at"),
+        "reviewStatus": row.get("review_status") or "not_requested",
+        "reviewRequestedAt": row.get("review_requested_at"),
+        "reviewerEmail": row.get("reviewer_email"),
+        "nextAction": next_action,
+        "events": [
+            {
+                "at": event.get("occurred_at"),
+                "label": event.get("note")
+                or f"{event.get('event_type')} → {event.get('to_status') or ''}".strip(),
+                "actor": "user",
+            }
+            for event in events
+        ],
+    }
 
 
 class TailoringAcceptIn(BaseModel):
@@ -316,20 +364,58 @@ def compat_cv_versions(
     rows = CvVersionRepository(client, str(user.user_id)).list(
         columns=VERSION_COLUMNS, limit=100
     )
-    return [
-        {
-            "id": row["id"],
-            "label": row.get("change_summary") or f"Versione {row['version_no']}",
-            "versionNo": row["version_no"],
-            "status": row.get("status"),
-            "jobId": row.get("job_id"),
-            "createdAt": row.get("created_at"),
-            "approvedAt": row.get("approved_at"),
-            "provenance": row.get("provenance") or {},
-            "content": row.get("content") or {},
-        }
-        for row in rows
-    ]
+    # One lookup for every version, not one query per card: the UI needs the
+    # listing a tailored version was created from.
+    job_ids = sorted({str(row["job_id"]) for row in rows if row.get("job_id")})
+    jobs: dict[str, dict[str, Any]] = {}
+    if job_ids:
+        job_rows = (
+            client.table("jobs")
+            .select("id,title,company")
+            .in_("id", job_ids)
+            .execute()
+            .data
+            or []
+        )
+        jobs = {str(job["id"]): job for job in job_rows}
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        job = jobs.get(str(row.get("job_id"))) or {}
+        result.append(
+            {
+                "id": row["id"],
+                "label": row.get("change_summary") or f"Versione {row['version_no']}",
+                "versionNo": row["version_no"],
+                "status": row.get("status"),
+                "jobId": row.get("job_id"),
+                "jobTitle": job.get("title"),
+                "jobCompany": job.get("company"),
+                "createdAt": row.get("created_at"),
+                "approvedAt": row.get("approved_at"),
+                "provenance": row.get("provenance") or {},
+                "content": row.get("content") or {},
+            }
+        )
+    return result
+
+
+@router.delete(
+    "/cv/versions/{version_id}",
+    status_code=204,
+    summary="Delete one CV version from the frontend",
+)
+def compat_delete_cv_version(
+    version_id: str,
+    user: Annotated[Any, Depends(require_user)],
+    client: Annotated[Any, Depends(user_client)],
+) -> None:
+    from app.core import errors
+
+    repo = CvVersionRepository(client, str(user.user_id))
+    if not repo.get(version_id, columns="id"):
+        raise errors.not_found("cv_version", version_id)
+    if not repo.delete(version_id):
+        raise errors.not_found("cv_version", version_id)
 
 
 def _latest_tailoring(client: Any, user_id: str, job_id: str) -> dict[str, Any] | None:
@@ -533,38 +619,52 @@ def compat_applications(
 ) -> list[dict[str, Any]]:
     repo = ApplicationRepository(client, str(user.user_id))
     jobs = JobRepository(client)
-    result: list[dict[str, Any]] = []
-    for row in repo.list_applications(limit=200):
-        job = jobs.get_job(str(row["job_id"])) or {}
-        events = repo.events(row["id"])
-        result.append(
-            {
-                "id": row["id"],
-                "jobId": row["job_id"],
-                "company": job.get("company") or "Azienda non indicata",
-                "role": job.get("title") or "Ruolo non indicato",
-                "status": row.get("status"),
-                "updatedAt": row.get("updated_at"),
-                "reviewStatus": row.get("review_status") or "not_requested",
-                "reviewRequestedAt": row.get("review_requested_at"),
-                "reviewerEmail": row.get("reviewer_email"),
-                "nextAction": (
-                    "Revisione finale richiesta: attendi il riscontro prima di inviare."
-                    if (row.get("review_status") or "") == "requested"
-                    else "Aggiorna lo stato quando ricevi una risposta."
-                ),
-                "events": [
-                    {
-                        "at": event.get("occurred_at"),
-                        "label": event.get("note")
-                        or f"{event.get('event_type')} → {event.get('to_status') or ''}".strip(),
-                        "actor": "user",
-                    }
-                    for event in events
-                ],
-            }
+    return [
+        _application_view(repo, row, jobs.get_job(str(row["job_id"])) or {})
+        for row in repo.list_applications(limit=200)
+    ]
+
+
+@router.patch(
+    "/applications/{application_id}",
+    summary="Update the status of a tracked application",
+)
+def compat_update_application(
+    application_id: str,
+    payload: ApplicationStatusIn,
+    user: Annotated[Any, Depends(require_user)],
+    client: Annotated[Any, Depends(user_client)],
+) -> dict[str, Any]:
+    from app.core import errors
+
+    repo = ApplicationRepository(client, str(user.user_id))
+    current = repo.get(application_id, columns=APPLICATION_COLUMNS)
+    if not current:
+        raise errors.not_found("application", application_id)
+
+    target = payload.status.value
+    changes: dict[str, Any] = {}
+    if target != current.get("status"):
+        changes["status"] = target
+        if target == "submitted_manually" and not current.get("applied_at"):
+            changes["applied_at"] = to_iso(utcnow())
+    if payload.note:
+        changes["notes"] = payload.note
+    updated = repo.update(application_id, changes) if changes else current
+    if not updated:
+        raise errors.not_found("application", application_id)
+    if target != current.get("status"):
+        repo.record_event(
+            application_id,
+            event_type="status_changed",
+            from_status=current.get("status"),
+            to_status=target,
+            note=payload.note or f"Stato aggiornato a {target}",
         )
-    return result
+    elif payload.note:
+        repo.record_event(application_id, event_type="note", note=payload.note)
+    job = JobRepository(client).get_job(str(updated["job_id"])) or {}
+    return _application_view(repo, updated, job)
 
 
 @router.get("/letters/{job_id}", summary="Latest cover letter in the frontend's view model")

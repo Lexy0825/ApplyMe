@@ -38,7 +38,7 @@ export function Badge({
   );
 }
 
-const applicationLabels: Record<ApplicationStatus, string> = {
+export const applicationLabels: Record<ApplicationStatus, string> = {
   draft: "Bozza",
   ready: "Pronta",
   submitted_manually: "Inviata",

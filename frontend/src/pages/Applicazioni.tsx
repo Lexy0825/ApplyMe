@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ApplicationStatusBadge } from "../components/Badge";
+import { ApplicationStatusBadge, applicationLabels } from "../components/Badge";
 import { buttonClass } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { Note } from "../components/Note";
@@ -11,7 +11,9 @@ import { REVIEW_ENABLED } from "../lib/flags";
 import { formatDate } from "../lib/format";
 import { readSession } from "../lib/session";
 import useAsync from "../lib/useAsync";
-import type { Application } from "../types";
+import type { Application, ApplicationStatus } from "../types";
+
+const statusOptions = Object.keys(applicationLabels) as ApplicationStatus[];
 
 const actorLabels = {
   user: "Tu",
@@ -26,6 +28,32 @@ export default function Applicazioni() {
   >({});
   const [reviewPending, setReviewPending] = useState<string | null>(null);
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
+  const [updated, setUpdated] = useState<Record<string, Application>>({});
+  const [statusPending, setStatusPending] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  // `useAsync` non espone un reload: le modifiche di stato vivono qui sopra
+  // alla lista caricata, senza perdere gli eventi appena registrati.
+  const applications = (data ?? []).map((application) => ({
+    ...application,
+    ...(updated[application.id] ?? {}),
+  }));
+
+  async function changeStatus(application: Application, status: ApplicationStatus) {
+    if (status === application.status) return;
+    setStatusPending(application.id);
+    setStatusError(null);
+    try {
+      const next = await api.updateApplication(application.id, status);
+      setUpdated((current) => ({ ...current, [application.id]: next }));
+    } catch (cause) {
+      setStatusError(
+        cause instanceof Error ? cause.message : "Non è stato possibile aggiornare lo stato.",
+      );
+    } finally {
+      setStatusPending(null);
+    }
+  }
 
   const isReviewRequested = (application: Application) =>
     application.reviewStatus === "requested" ||
@@ -56,11 +84,13 @@ export default function Applicazioni() {
     }
   }
 
-  const total = data?.length ?? 0;
-  const sent = data?.filter((application) => application.status === "submitted_manually").length ?? 0;
-  const inProgress =
-    data?.filter((application) => application.status === "draft" || application.status === "ready")
-      .length ?? 0;
+  const total = applications.length;
+  const sent = applications.filter(
+    (application) => application.status === "submitted_manually",
+  ).length;
+  const inProgress = applications.filter(
+    (application) => application.status === "draft" || application.status === "ready",
+  ).length;
 
   return (
     <>
@@ -109,18 +139,26 @@ export default function Applicazioni() {
           </div>
         ) : null}
 
+        {statusError ? (
+          <div className="mb-4">
+            <Note tone="error" title="Stato non aggiornato">
+              {statusError}
+            </Note>
+          </div>
+        ) : null}
+
         {loading ? (
           <SkeletonRows rows={4} />
-        ) : data && data.length > 0 ? (
+        ) : applications.length > 0 ? (
           <div>
-            {data.map((application) => (
+            {applications.map((application) => (
               <article key={application.id} className="my-3 rounded-2xl border border-rule bg-surface p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                  <div className="min-w-0">
                     <h2 className="text-[20px] leading-snug">{application.role}</h2>
                     <p className="mt-1 text-sm text-ink-soft">{application.company}</p>
                   </div>
-                  <div className="flex flex-col items-end gap-1">
+                  <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
                     <ApplicationStatusBadge status={application.status} />
                     <span className="text-[11px] text-ink-soft">
                       Aggiornata {formatDate(application.updatedAt)}
@@ -131,6 +169,30 @@ export default function Applicazioni() {
                 <p className="mt-3 max-w-[68ch] text-[13px] leading-relaxed text-ink-soft">
                   {application.nextAction}
                 </p>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px]">
+                  <label htmlFor={`status-${application.id}`} className="text-ink-soft">
+                    Stato
+                  </label>
+                  <select
+                    id={`status-${application.id}`}
+                    value={application.status}
+                    onChange={(event) =>
+                      void changeStatus(application, event.target.value as ApplicationStatus)
+                    }
+                    disabled={statusPending === application.id}
+                    className="h-9 rounded-lg border border-rule-strong bg-surface px-2 text-[12px] text-ink disabled:opacity-50"
+                  >
+                    {statusOptions.map((status) => (
+                      <option key={status} value={status}>
+                        {applicationLabels[status]}
+                      </option>
+                    ))}
+                  </select>
+                  {statusPending === application.id ? (
+                    <span className="text-ink-soft">Aggiorno…</span>
+                  ) : null}
+                </div>
 
                 <details className="mt-3">
                   <summary className="cursor-pointer text-[13px] underline decoration-rule-strong underline-offset-4 hover:decoration-ink">

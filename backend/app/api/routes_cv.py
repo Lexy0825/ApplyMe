@@ -410,11 +410,20 @@ def version_photo(
         )
         pdf_bytes = download_object(service, _bucket(settings), document["storage_path"])
         pdf_bytes = _validated_pdf(pdf_bytes, settings)
+    except Exception:  # noqa: BLE001 - the photo is optional
+        return {"photo": None}
+
+    try:
         photo = get_pdf_agent_client().photo(
             pdf_bytes, filename=document.get("original_filename") or "cv.pdf"
         )
-    except (PdfAgentError, errors.ApiError):
-        return {"photo": None}
+    except PdfAgentError:
+        # The CV Agent uses OpenCV/YuNet; the local reader only reads text.
+        # Versions parsed before this fallback (or when the Agent is down)
+        # still get a photo from the embedded image on page 1.
+        from app.cv_local import extract_photo_local
+
+        photo = extract_photo_local(pdf_bytes)
     return {"photo": photo}
 
 
@@ -430,6 +439,23 @@ def approve_version(
 ) -> CvVersionOut:
     row = CvVersionRepository(client, str(user.user_id)).approve(version_id)
     return cv_version_out(row)
+
+
+@router.delete(
+    "/versions/{version_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a CV version",
+)
+def delete_version(
+    version_id: str,
+    user: Annotated[Any, Depends(require_user)],
+    client: Annotated[Any, Depends(user_client)],
+) -> None:
+    repo = CvVersionRepository(client, str(user.user_id))
+    if not repo.get(version_id, columns="id"):
+        raise errors.not_found("cv_version", version_id)
+    if not repo.delete(version_id):
+        raise errors.not_found("cv_version", version_id)
 
 
 @router.post(
@@ -541,4 +567,9 @@ def render_version(
         raise to_api_error(exc) from exc
     except LocalRenderError as exc:
         raise render_error(exc) from exc
-    return Response(content=pdf_bytes, media_type="application/pdf")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        # The UI says when the internal renderer replaced the PDF service.
+        headers={"X-ApplyMe-Pdf-Source": _reader},
+    )

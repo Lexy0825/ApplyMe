@@ -177,7 +177,12 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-async function downloadPdf(path: string, filename: string, query = ""): Promise<void> {
+/**
+ * Scarica un PDF e restituisce chi lo ha generato: `pdf_agent` oppure
+ * `pdf_local`. La UI usa la stringa per dire quando il servizio PDF non era
+ * raggiungibile e il documento è arrivato dal renderer interno.
+ */
+async function downloadPdf(path: string, filename: string, query = ""): Promise<string> {
   const token = await getAccessToken();
   const response = await fetch(`${API_BASE}${path}${query}`, {
     method: "POST",
@@ -192,6 +197,7 @@ async function downloadPdf(path: string, filename: string, query = ""): Promise<
     const parsed = await describeError(response);
     throw new ApiHttpError(response.status, parsed.message, parsed.code, parsed.details);
   }
+  const source = response.headers.get("x-applyme-pdf-source") ?? "";
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -200,6 +206,7 @@ async function downloadPdf(path: string, filename: string, query = ""): Promise<
   link.rel = "noopener";
   link.click();
   URL.revokeObjectURL(url);
+  return source;
 }
 
 async function uploadAndParseCv(file: File): Promise<CvVersion> {
@@ -694,16 +701,23 @@ export const api = {
     versionId: string,
     filename = "cv-applyme.pdf",
     template: "modern" | "classic" = "modern",
-  ): Promise<void> {
-    await downloadPdf(
+  ): Promise<string> {
+    return downloadPdf(
       `/v1/cv/versions/${encodeURIComponent(versionId)}/render`,
       filename,
       `?template=${template}`,
     );
   },
 
-  async downloadLetterPdf(letterId: string, filename = "lettera-applyme.pdf"): Promise<void> {
-    await downloadPdf(`/v1/letters/${encodeURIComponent(letterId)}/render`, filename);
+  async downloadLetterPdf(letterId: string, filename = "lettera-applyme.pdf"): Promise<string> {
+    return downloadPdf(`/v1/letters/${encodeURIComponent(letterId)}/render`, filename);
+  },
+
+  /** Elimina una versione del CV; le altre versioni restano intatte. */
+  async deleteCvVersion(versionId: string): Promise<void> {
+    await requestVoid(`/api/cv/versions/${encodeURIComponent(versionId)}`, {
+      method: "DELETE",
+    });
   },
 
   async getApprovedCvVersion(jobId: string): Promise<CvVersion | null> {
@@ -920,6 +934,14 @@ export const api = {
 
   async listApplications(): Promise<Application[]> {
     return request<Application[]>("/api/applications");
+  },
+
+  /** Aggiorna lo stato di una candidatura tracciata. */
+  async updateApplication(id: string, status: Application["status"]): Promise<Application> {
+    return request<Application>(`/api/applications/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
   },
 
   /** Chiede la revisione finale. L'email parte solo se SMTP è configurato. */

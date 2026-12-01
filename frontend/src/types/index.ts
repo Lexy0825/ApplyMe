@@ -175,6 +175,9 @@ export interface CvVersion {
   versionNo: number;
   status: CvVersionStatus;
   jobId?: string;
+  /** Annuncio da cui è nata la versione, quando esiste. */
+  jobTitle?: string;
+  jobCompany?: string;
   createdAt: string;
   approvedAt?: string;
   parseMeta?: { pages?: number; ocrUsed?: boolean; warnings: string[] };

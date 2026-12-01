@@ -422,19 +422,19 @@ export default function Ricerca() {
 
       <section
         aria-labelledby="annuncio-trovato"
-        className="mt-5 rounded-2xl border border-rule bg-surface p-5 sm:p-6"
+        className="mt-6 rounded-2xl border border-rule bg-surface p-4 sm:p-6"
       >
         <h2 id="annuncio-trovato" className="text-[15px] font-medium">
           Hai già trovato un annuncio?
         </h2>
-        <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-ink-soft">
+        <p className="mt-1.5 max-w-2xl text-[12px] leading-relaxed text-ink-soft">
           Incolla il link dell'annuncio: lo apriamo, ne leggiamo il testo e lo prepariamo per
           l'adattamento di CV, esperienze e lettera. I crediti AI si usano quando generi la
           proposta, non per aggiungere il link.
         </p>
-        <form onSubmit={importManualJob} className="mt-4 space-y-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="sm:flex-1">
+        <form onSubmit={importManualJob} className="mt-4 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
+            <div className="min-w-0 sm:flex-1">
               <Field
                 label="Link dell'annuncio"
                 htmlFor="manual-url"
@@ -449,12 +449,17 @@ export default function Ricerca() {
                 />
               </Field>
             </div>
-            <Button type="submit" disabled={manualBusy} data-testid="manual-job-submit">
+            <Button
+              type="submit"
+              disabled={manualBusy}
+              className="w-full sm:w-auto"
+              data-testid="manual-job-submit"
+            >
               {manualBusy ? "Apro l'annuncio…" : "Apri e adatta"}
             </Button>
           </div>
           <details className="text-[12px] text-ink-soft">
-            <summary className="cursor-pointer select-none">
+            <summary className="cursor-pointer select-none py-1">
               La pagina non è leggibile? Incolla il testo dell'annuncio
             </summary>
             <div className="mt-3 space-y-3">

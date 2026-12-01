@@ -225,4 +225,8 @@ def render_letter(
         raise to_api_error(exc) from exc
     except LocalRenderError as exc:
         raise render_error(exc) from exc
-    return Response(content=pdf_bytes, media_type="application/pdf")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"X-ApplyMe-Pdf-Source": _reader},
+    )

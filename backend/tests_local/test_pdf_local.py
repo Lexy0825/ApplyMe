@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import pdfplumber
+import pytest
 
+from app.cv_local import extract_cv_local
 from app.integrations.manual_job import dedup_key_for, extract_listing, normalise_url
 from app.pdf_local import render_pdf
 
@@ -101,6 +104,19 @@ def test_extract_listing_reads_json_ld_job_posting() -> None:
     assert listing["company"] == "Northwind Data"
     assert listing["location"] == "Milano"
     assert "API" in listing["description"]
+
+
+def test_local_reader_extracts_the_embedded_photo() -> None:
+    sample = (
+        Path(__file__).resolve().parents[2]
+        / "docs/evidence/2026-11-27-e2e/08-cv-Marco-Bellini.pdf"
+    )
+    if not sample.exists():
+        pytest.skip("PDF di esempio non disponibile")
+    extraction = extract_cv_local(sample.read_bytes())
+    photo = (extraction.document.get("basics") or {}).get("photo")
+    assert isinstance(photo, str)
+    assert photo.startswith("data:image/jpeg;base64,")
 
 
 def test_normalise_url_and_dedup_key_are_stable() -> None:

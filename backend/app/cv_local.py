@@ -12,12 +12,17 @@ l'euristica che l'ha prodotto, e il testo originale resta in ``text``.
 
 from __future__ import annotations
 
+import base64
 import re
 from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Any
 
 import pdfplumber
+
+_PHOTO_MAX_SIDE = 320
+_PHOTO_QUALITY = 82
+_PHOTO_RENDER_SCALE = 2.0
 
 MAX_PAGES = 12
 # Oltre questa soglia la pagina è una scansione senza text layer: non c'è
@@ -156,6 +161,86 @@ def _prov(field_name: str, page: int, section: str, confidence: float) -> dict[s
         "field": field_name,
     }
 
+
+def extract_photo_local(pdf_bytes: bytes) -> str | None:
+    """Find the profile photo on page 1 without OpenCV.
+
+    The PDF Agent crops the largest detected face with YuNet. When that service
+    is unreachable the embedded image is still in the PDF: here we use the
+    image objects pdfplumber already reads, keep a raster in the top-left area
+    with a portrait/square shape and render that exact box with pypdfium2.
+    """
+    if not pdf_bytes:
+        return None
+    try:
+        import pypdfium2 as pdfium
+
+        with pdfplumber.open(BytesIO(pdf_bytes)) as pdf:
+            if not pdf.pages:
+                return None
+            page = pdf.pages[0]
+            page_width = float(page.width or 0)
+            page_height = float(page.height or 0)
+            if page_width <= 0 or page_height <= 0:
+                return None
+
+            candidates: list[tuple[float, tuple[float, float, float, float]]] = []
+            for image in page.images:
+                x0 = float(image.get("x0") or 0)
+                x1 = float(image.get("x1") or 0)
+                top = float(image.get("top") or 0)
+                bottom = float(image.get("bottom") or 0)
+                width, height = x1 - x0, bottom - top
+                if width <= 0 or height <= 0:
+                    continue
+                # A CV photo sits on the first page, top-left or top-right,
+                # and is smaller than a logo band or a full-width header.
+                if width < page_width * 0.05 or width > page_width * 0.4:
+                    continue
+                if height < page_height * 0.04 or height > page_height * 0.45:
+                    continue
+                if top > page_height * 0.5 or x0 > page_width * 0.9:
+                    continue
+                aspect = width / height
+                if aspect < 0.55 or aspect > 1.9:
+                    continue
+                candidates.append((width * height, (x0, top, x1, bottom)))
+            if not candidates:
+                return None
+            _, (left, top, right, bottom) = max(candidates, key=lambda item: item[0])
+
+        document = pdfium.PdfDocument(pdf_bytes)
+        try:
+            if len(document) == 0:
+                return None
+            target = document[0]
+            width_pt, height_pt = target.get_size()
+            # Render the whole page and crop in pixels: pdfium's own crop uses
+            # PDF points and a bottom-left origin, harder to keep right on
+            # every producer. Pillow works with the top-left box already read.
+            page_image = target.render(scale=_PHOTO_RENDER_SCALE).to_pil().convert("RGB")
+            try:
+                scale = page_image.width / width_pt if width_pt else 1.0
+                box = (
+                    max(0, int(round(left * scale))),
+                    max(0, int(round(top * scale))),
+                    min(page_image.width, int(round(right * scale))),
+                    min(page_image.height, int(round(bottom * scale))),
+                )
+                if box[2] - box[0] < 8 or box[3] - box[1] < 8:
+                    return None
+                frame = page_image.crop(box)
+                frame.thumbnail((_PHOTO_MAX_SIDE, _PHOTO_MAX_SIDE))
+                buffer = BytesIO()
+                frame.save(buffer, format="JPEG", quality=_PHOTO_QUALITY, optimize=True)
+                frame.close()
+            finally:
+                page_image.close()
+        finally:
+            document.close()
+    except Exception:  # noqa: BLE001 - the photo is optional, never fail a CV
+        return None
+    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
 def _section_key(line: str) -> str | None:
     normalised = re.sub(r"\s+", " ", line.strip().rstrip(":")).lower()
@@ -613,6 +698,19 @@ def extract_cv_local(pdf_bytes: bytes) -> LocalExtraction:
 
     basics = _basics(header, provenance, warnings)
     _contact_details(sections.get("contacts", []), basics, provenance)
+
+    photo = extract_photo_local(pdf_bytes)
+    if photo:
+        basics["photo"] = photo
+        provenance.append(
+            {
+                "source": "pdf:image",
+                "method": "pdfplumber:image-box",
+                "reference": "p.1",
+                "confidence": 0.55,
+                "field": "basics.photo",
+            }
+        )
 
     summary_blocks = sections.get("summary", [])
     summary = " ".join(BULLET_RE.sub("", line).strip() for _, line in summary_blocks).strip()

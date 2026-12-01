@@ -1,5 +1,4 @@
 import {
-  Building2,
   ClipboardList,
   FileText,
   Menu,
@@ -31,8 +30,7 @@ const navItems: NavItem[] = [
   { to: "/ricerca", label: "Ricerca annunci", icon: Search },
   { to: "/applicazioni", label: "Applicazioni", icon: ClipboardList },
   { to: "/impostazioni", label: "Impostazioni", icon: SlidersHorizontal },
-  { to: "/prezzi", label: "Prezzi e limiti", icon: Tag },
-  { to: "/business", label: "Enti e scuole", icon: Building2 },
+  { to: "/prezzi", label: "Prezzi", icon: Tag },
 ];
 
 function Account({ onDone }: { onDone?: () => void }) {
@@ -192,12 +190,7 @@ export function AppShell() {
               <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[12px]">
                 <li>
                   <Link to="/prezzi" className="text-ink-soft underline underline-offset-4 hover:text-ink">
-                    Prezzi e limiti
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/business" className="text-ink-soft underline underline-offset-4 hover:text-ink">
-                    Enti e scuole
+                    Prezzi
                   </Link>
                 </li>
                 <li>

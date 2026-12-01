@@ -141,10 +141,10 @@ export const CANDIDATE_COMPARISON: CandidateComparisonRow[] = [
 
 /** Quello che nessun piano compra: serve a togliere aspettative sbagliate. */
 export const NOT_INCLUDED = [
-  "Visibilità del tuo profilo alle aziende: da qui nessuna azienda può cercarti o contattarti.",
-  "Vendita dei tuoi dati o del CV: non esiste un catalogo di profili da cui pescare.",
+  "Visibilità alle aziende: qui nessuna azienda può cercarti.",
+  "Vendita dei tuoi dati o del CV.",
   "Colloqui o assunzioni garantite: paghi gli strumenti, non un risultato.",
-  "Invio automatico delle candidature: serve sempre il tuo clic su ogni invio.",
+  "Invio automatico: ogni candidatura parte con un tuo clic.",
 ];
 
 export const COACHING_OFFERS: CoachingOffer[] = [

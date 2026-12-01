@@ -19,7 +19,9 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 
-BACKEND_DIR = Path(__file__).resolve().parent.parent
+# The backend package lives at <repo>/backend; this script sits under
+# ApplyMeForBuisness/scripts, so the repo root is two levels up.
+BACKEND_DIR = Path(__file__).resolve().parents[2] / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
 
 from app.config import get_settings  # noqa: E402

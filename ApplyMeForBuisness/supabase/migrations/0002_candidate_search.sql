@@ -6,6 +6,19 @@
 create extension if not exists pg_trgm with schema extensions;
 create extension if not exists vector with schema extensions;
 
+-- A generated column requires an immutable expression, but the text -> regconfig
+-- cast is stable (it resolves the configuration at run time). Wrapping the
+-- conversion in an immutable function is the documented way to keep the
+-- generated tsvector: without it Postgres rejects the table with 42P17.
+create or replace function public.applyme_simple_tsv(value text)
+returns tsvector
+language sql
+immutable
+parallel safe
+as $$
+  select to_tsvector('simple'::regconfig, coalesce(value, ''));
+$$;
+
 create table if not exists public.candidate_search_profiles (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users (id) on delete cascade,
@@ -21,11 +34,10 @@ create table if not exists public.candidate_search_profiles (
     check (years_experience >= 0 and years_experience <= 60),
   available_from text,
   last_active_at timestamptz,
-  embedding vector(384),
+  embedding extensions.vector(384),
   recruiter_visible boolean not null default false,
   search_tsv tsvector generated always as (
-    to_tsvector(
-      'simple',
+    public.applyme_simple_tsv(
       coalesce(headline, '') || ' ' ||
       coalesce(array_to_string(role_families, ' '), '') || ' ' ||
       coalesce(array_to_string(skills, ' '), '') || ' ' ||
@@ -70,7 +82,7 @@ create index if not exists candidate_search_profiles_search_tsv_idx
   where recruiter_visible;
 create index if not exists candidate_search_profiles_embedding_idx
   on public.candidate_search_profiles
-  using hnsw (embedding vector_cosine_ops)
+  using hnsw (embedding extensions.vector_cosine_ops)
   where recruiter_visible and embedding is not null;
 
 drop trigger if exists candidate_search_profiles_set_updated_at
@@ -154,10 +166,10 @@ as $$
   order by
     case
       when p_embedding is not null and c.embedding is not null
-        then c.embedding <=> (p_embedding::vector(384))
+        then c.embedding <=> (p_embedding::extensions.vector(384))
       else 1.0
     end asc,
-    ts_rank_cd(c.search_tsv, websearch_to_tsquery('simple', coalesce(p_query, ''))) desc,
+    ts_rank_cd(c.search_tsv, websearch_to_tsquery('simple'::regconfig, coalesce(p_query, ''))) desc,
     c.last_active_at desc nulls last,
     c.id
   limit least(greatest(coalesce(p_limit, 400), 1), 1000);

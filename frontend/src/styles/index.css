@@ -237,6 +237,47 @@ html[data-palette="indaco"] {
   }
 }
 
+/*
+  Homepage: comparse allo scroll e caricamento delle immagini.
+
+  [data-reveal] resta invisibile finché l'osservatore non segnala che l'elemento
+  è entrato nel viewport (data-revealed="true"). Lo skeleton dichiara l'ingombro
+  finale mentre l'immagine scarica, così la pagina non salta.
+*/
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 520ms ease,
+    transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-reveal][data-revealed="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+.skeleton {
+  background-image: linear-gradient(
+    100deg,
+    transparent 18%,
+    color-mix(in oklab, white 62%, transparent) 50%,
+    transparent 82%
+  );
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

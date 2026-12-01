@@ -1,7 +1,11 @@
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { buttonClass } from "../components/Button";
 import { PaletteMenu } from "../components/PalettePicker";
+import { cn } from "../lib/cn";
+import { useReveal } from "../lib/useReveal";
 
 const steps = [
   {
@@ -22,6 +26,25 @@ const steps = [
   },
 ];
 
+const dataPolicies = [
+  {
+    title: "Puoi cancellare tutto, davvero",
+    body: "Dalle impostazioni esporti i tuoi dati in JSON oppure elimini account, CV, lettere e candidature. La cancellazione è immediata e non richiede di scrivere all'assistenza.",
+  },
+  {
+    title: "Nessun invio automatico",
+    body: 'Ogni candidatura richiede CV approvato, lettera approvata e un tuo clic esplicito. Non esiste una modalità "candidati a tutto".',
+  },
+  {
+    title: "Nessuno scraping aggressivo",
+    body: "Leggiamo solo fonti pubbliche che lo consentono, con link all'annuncio originale. Niente login automatici, CAPTCHA aggirati o rotazione di proxy.",
+  },
+  {
+    title: "L'AI propone, tu approvi",
+    body: "Il testo del CV viene inviato a un provider di modelli linguistici esterno per estrarre il profilo e preparare adattamento e lettera. Ogni modifica resta una proposta finché non la approvi.",
+  },
+];
+
 const legalLinks = [
   { to: "/business", label: "Enti e scuole" },
   { to: "/privacy", label: "Privacy" },
@@ -29,7 +52,36 @@ const legalLinks = [
   { to: "/cookie", label: "Cookie" },
 ];
 
+/**
+ * Immagine con ingombro riservato: mentre scarica mostra uno skeleton della
+ * stessa altezza, poi sfuma dentro. Nessun salto di layout.
+ */
+function CardMedia({ src, alt }: { src: string; alt: string }) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <div className="relative mt-5 h-52 w-full overflow-hidden bg-rule/40">
+      {loaded ? null : <div className="skeleton absolute inset-0" aria-hidden="true" />}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={cn(
+          "h-full w-full object-cover transition-[opacity,scale] duration-700 ease-out group-hover:scale-[1.03]",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
+      />
+    </div>
+  );
+}
+
 export default function Landing() {
+  const [openPolicy, setOpenPolicy] = useState<number | null>(0);
+  useReveal();
+
   return (
     <main className="min-h-dvh bg-paper">
       <header className="mx-auto flex w-full max-w-[1080px] items-center justify-between gap-4 px-5 py-6 sm:px-8">
@@ -54,6 +106,7 @@ export default function Landing() {
 
       <section
         data-tour="landing-hero"
+        data-reveal
         className="mx-auto w-full max-w-[1080px] px-5 pb-14 pt-8 sm:px-8 sm:pt-14"
       >
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-ink-soft">
@@ -92,15 +145,22 @@ export default function Landing() {
         className="border-y border-rule bg-surface"
       >
         <div className="mx-auto w-full max-w-[1080px] px-5 py-14 sm:px-8">
-          <h2 id="come-funziona" className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]">
-            Come funziona
-          </h2>
-          <p className="mt-3 max-w-[58ch] text-[15px] leading-relaxed text-ink-soft">
-            Quattro passi, tutti sotto il tuo controllo. Puoi fermarti a ogni passaggio.
-          </p>
+          <div data-reveal>
+            <h2 id="come-funziona" className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]">
+              Come funziona
+            </h2>
+            <p className="mt-3 max-w-[58ch] text-[15px] leading-relaxed text-ink-soft">
+              Quattro passi, tutti sotto il tuo controllo. Puoi fermarti a ogni passaggio.
+            </p>
+          </div>
           <ol className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map((step, index) => (
-              <li key={step.title} className="border-t-2 border-ink pt-4">
+              <li
+                key={step.title}
+                data-reveal
+                style={{ transitionDelay: `${index * 70}ms` }}
+                className="border-t-2 border-ink pt-4"
+              >
                 <span className="font-sans text-[12px] font-semibold tabular-nums text-ink-soft">
                   0{index + 1}
                 </span>
@@ -116,18 +176,23 @@ export default function Landing() {
 
       <section aria-labelledby="due-percorsi" className="bg-paper">
         <div className="mx-auto w-full max-w-[1080px] px-5 py-14 sm:px-8">
-          <h2
-            id="due-percorsi"
-            className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]"
-          >
-            Da dove vuoi iniziare?
-          </h2>
-          <p className="mt-3 max-w-[58ch] text-[15px] leading-relaxed text-ink-soft">
-            Due percorsi separati, con strumenti e account diversi. Scegli quello che ti
-            riguarda.
-          </p>
+          <div data-reveal>
+            <h2
+              id="due-percorsi"
+              className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]"
+            >
+              Da dove vuoi iniziare?
+            </h2>
+            <p className="mt-3 max-w-[58ch] text-[15px] leading-relaxed text-ink-soft">
+              Due percorsi separati, con strumenti e account diversi. Scegli quello che ti
+              riguarda.
+            </p>
+          </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            <article className="flex flex-col overflow-hidden rounded-2xl border-2 border-ink bg-surface sm:min-h-[520px]">
+            <article
+              data-reveal
+              className="group flex flex-col overflow-hidden rounded-2xl border-2 border-ink bg-surface transition-[box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-38px_rgba(0,0,0,0.55)] sm:min-h-[520px]"
+            >
               <div className="p-6 pb-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-soft">
                   Per chi cerca lavoro
@@ -136,11 +201,9 @@ export default function Landing() {
                   Sto cercando lavoro.
                 </h3>
               </div>
-              <img
+              <CardMedia
                 src="/images/candidato.jpg"
                 alt="Una persona sorridente al computer con il CV stampato accanto"
-                loading="lazy"
-                className="mt-5 h-52 w-full object-cover"
               />
               <div className="flex flex-1 flex-col p-6 pt-5">
                 <p className="flex-1 text-[14px] leading-relaxed text-ink-soft">
@@ -160,7 +223,11 @@ export default function Landing() {
                 </div>
               </div>
             </article>
-            <article className="flex flex-col overflow-hidden rounded-2xl border border-rule-strong bg-surface sm:min-h-[520px]">
+            <article
+              data-reveal
+              style={{ transitionDelay: "90ms" }}
+              className="group flex flex-col overflow-hidden rounded-2xl border border-rule-strong bg-surface transition-[box-shadow,translate] duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-38px_rgba(0,0,0,0.55)] sm:min-h-[520px]"
+            >
               <div className="p-6 pb-0">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-soft">
                   Per università, ITS e agenzie
@@ -169,11 +236,9 @@ export default function Landing() {
                   Sono un&apos;agenzia o un&apos;università.
                 </h3>
               </div>
-              <img
+              <CardMedia
                 src="/images/agenzia.jpg"
                 alt="Un team di un'agenzia per il lavoro riunito attorno a un tavolo con i profili dei candidati"
-                loading="lazy"
-                className="mt-5 h-52 w-full object-cover"
               />
               <div className="flex flex-1 flex-col p-6 pt-5">
                 <p className="flex-1 text-[14px] leading-relaxed text-ink-soft">
@@ -203,48 +268,74 @@ export default function Landing() {
       <section
         aria-labelledby="i-tuoi-dati"
         data-tour="landing-dati"
-        className="border-y border-rule bg-surface"
+        className="border-y border-rule bg-pop-soft"
       >
-        <div className="mx-auto w-full max-w-[1080px] px-5 py-14 text-center sm:px-8">
-          <h2 id="i-tuoi-dati" className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]">
-            I tuoi dati
-          </h2>
-          <p className="mx-auto mt-3 max-w-[52ch] text-[15px] leading-relaxed text-ink-soft">
-            Il CV è un documento personale. Qui non diventa un prodotto per qualcun altro.
-          </p>
-          <ul className="mx-auto mt-10 max-w-[760px] space-y-6">
-            <li className="border-t border-rule pt-5">
-              <p className="text-[15px] font-semibold text-ink">Puoi cancellare tutto, davvero</p>
-              <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
-                Dalle impostazioni esporti i tuoi dati in JSON oppure elimini account, CV, lettere
-                e candidature. La cancellazione è immediata e non richiede di scrivere
-                all&apos;assistenza.
-              </p>
-            </li>
-            <li className="border-t border-rule pt-5">
-              <p className="text-[15px] font-semibold text-ink">Nessun invio automatico</p>
-              <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
-                Ogni candidatura richiede CV approvato, lettera approvata e un tuo clic esplicito.
-                Non esiste una modalità &quot;candidati a tutto&quot;.
-              </p>
-            </li>
-            <li className="border-t border-rule pt-5">
-              <p className="text-[15px] font-semibold text-ink">Nessuno scraping aggressivo</p>
-              <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
-                Leggiamo solo fonti pubbliche che lo consentono, con link all&apos;annuncio
-                originale. Niente login automatici, CAPTCHA aggirati o rotazione di proxy.
-              </p>
-            </li>
-            <li className="border-t border-rule pt-5">
-              <p className="text-[15px] font-semibold text-ink">
-                L&apos;AI propone, tu approvi
-              </p>
-              <p className="mx-auto mt-1.5 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">
-                Il testo del CV viene inviato a un provider di modelli linguistici esterno per
-                estrarre il profilo e preparare adattamento e lettera. Ogni modifica resta una
-                proposta finché non la approvi.
-              </p>
-            </li>
+        <div className="mx-auto w-full max-w-[1080px] px-5 py-14 sm:px-8">
+          <div data-reveal>
+            <h2 id="i-tuoi-dati" className="text-[clamp(24px,3vw,32px)] tracking-[-0.02em]">
+              I tuoi dati
+            </h2>
+            <p className="mt-3 max-w-[58ch] text-[15px] leading-relaxed text-ink-soft">
+              Il CV è un documento personale. Qui non diventa un prodotto per qualcun altro: apri
+              una voce per leggere i dettagli.
+            </p>
+          </div>
+          <ul className="mt-8 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+            {dataPolicies.map((policy, index) => {
+              const open = openPolicy === index;
+              const panelId = `dati-pannello-${index}`;
+              const buttonId = `dati-voce-${index}`;
+
+              return (
+                <li
+                  key={policy.title}
+                  data-reveal
+                  style={{ transitionDelay: `${index * 70}ms` }}
+                  className="border-t-2 border-ink pt-4"
+                >
+                  <span className="font-sans text-[12px] font-semibold tabular-nums text-ink-soft">
+                    0{index + 1}
+                  </span>
+                  <h3 className="mt-1">
+                    <button
+                      type="button"
+                      id={buttonId}
+                      aria-expanded={open}
+                      aria-controls={panelId}
+                      onClick={() => setOpenPolicy(open ? null : index)}
+                      className="flex w-full items-start justify-between gap-3 text-left text-[17px] font-semibold tracking-[-0.01em] text-ink transition-colors hover:text-pop"
+                    >
+                      <span>{policy.title}</span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-1 size-4 shrink-0 text-ink-soft transition-transform duration-300",
+                          open && "rotate-180",
+                        )}
+                      />
+                    </button>
+                  </h3>
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={buttonId}
+                    className="grid transition-[grid-template-rows] duration-300 ease-out"
+                    style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
+                  >
+                    <div className="overflow-hidden">
+                      <p
+                        className={cn(
+                          "pt-2 text-[13.5px] leading-relaxed text-ink-soft transition-opacity duration-300",
+                          open ? "opacity-100" : "opacity-0",
+                        )}
+                      >
+                        {policy.body}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>

@@ -96,9 +96,14 @@ function securityHeaders(csp: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
+  // Sul deploy multi-servizio il portale è servito sotto /portal: la base
+  // costruisce asset e basename del router. In sviluppo resta "/";
+  // VITE_PORTAL_BASE="/" ripristina la radice anche in build.
+  const base = env.VITE_PORTAL_BASE || (command === "build" ? "/portal/" : "/");
   return {
+    base,
     plugins: [
       react(),
       securityHeaders(buildCsp(env.VITE_BUSINESS_API_URL, env.VITE_AUTH_API_URL)),

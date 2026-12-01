@@ -7,7 +7,8 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app import __version__
 from app.api import (
@@ -32,6 +33,8 @@ from app.api import (
     routes_waitlist,
 )
 from app.api.handlers import register_exception_handlers
+from app.business.models import BusinessHealthResponse
+from app.business.routes import router as business_router
 from app.config import Settings, get_settings
 from app.core.headers import apply_security_headers
 from app.core.rate_limit import PostgresRateLimiter, SlidingWindowLimiter
@@ -82,13 +85,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
 
     # The interactive docs expose every schema and internal example: only a
-    # local instance gets them.
+    # local instance and an explicitly declared demo environment get them.
+    docs_enabled = settings.is_local or settings.demo_mode
     app = FastAPI(
         title="ApplyMe API",
         version=__version__,
         description=DESCRIPTION,
-        openapi_url="/openapi.json" if settings.is_local else None,
-        docs_url="/docs" if settings.is_local else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+        docs_url="/docs" if docs_enabled else None,
         redoc_url=None,
     )
     app.state.settings = settings
@@ -137,6 +141,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.business_lead_email_limiter = _limiter(
         settings.business_lead_email_rate_limit_per_day, 24 * 3600
     )
+    # The business router reads this attribute and silently degrades when it is
+    # missing: without this line the candidate-matching rate limit disappears.
+    app.state.business_rate_limiter = _limiter(
+        settings.business_match_rate_limit_per_minute, 60
+    )
     app.state.user_rate_limiters = {
         "search": _limiter(settings.search_rate_limit_per_minute, 60),
         "llm": _limiter(settings.llm_rate_limit_per_minute, 60),
@@ -144,10 +153,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "send": _limiter(settings.send_rate_limit_per_minute, 60),
     }
 
-    if settings.cors_origins:
+    # One process now serves both surfaces, so the allowed origins are the union
+    # of the consumer and the portal lists.
+    allowed_origins = sorted(set(settings.cors_origins) | set(settings.business_origins))
+    if allowed_origins:
         app.add_middleware(
             CORSMiddleware,
-            allow_origins=settings.cors_origins,
+            allow_origins=allowed_origins,
             allow_credentials=False,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"],
@@ -190,6 +202,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_search.searches_router, prefix=prefix)
     # Compatibility surface for the existing frontend client.
     app.include_router(compat.router)
+    # Business portal, mounted in the same process: the router already carries
+    # the `/business/v1` prefix and degrades if its limiter is missing.
+    app.include_router(business_router)
+
+    if docs_enabled:
+
+        @app.get("/business/docs", include_in_schema=False)
+        def business_docs() -> HTMLResponse:
+            """The portal's reference points at the same schema, tagged business."""
+            return get_swagger_ui_html(
+                openapi_url="/openapi.json",
+                title="ApplyMe for Business API",
+            )
+
+    @app.get(
+        "/business/health",
+        response_model=BusinessHealthResponse,
+        tags=["system"],
+    )
+    def business_health() -> BusinessHealthResponse:
+        """The portal's own health view, alongside the consumer one."""
+        missing: list[str] = []
+        if not settings.supabase_configured:
+            missing.append("supabase")
+        if not settings.service_role_configured:
+            missing.append("supabase_service_role")
+        if not settings.business_admin_addresses:
+            missing.append("business_admin_email")
+        if not settings.email_configured:
+            missing.append("smtp")
+        dependencies = {
+            "supabase": settings.supabase_configured,
+            "supabase_service_role": settings.service_role_configured,
+            "auth": bool(settings.jwks_url or settings.supabase_jwt_secret),
+            "smtp": settings.email_configured,
+            "business_admin": bool(settings.business_admin_addresses),
+        }
+        return BusinessHealthResponse(
+            status="ok" if not missing else "degraded",
+            environment=settings.app_env,
+            dependencies=dependencies,
+            missing=missing,
+        )
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
     def health() -> HealthResponse:
@@ -221,8 +276,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "name": "ApplyMe API",
                 "version": __version__,
                 "docs": "/docs",
+                "business_docs": "/business/docs",
                 "openapi": "/openapi.json",
                 "api": prefix,
+                "business_api": "/business/v1",
                 "sources": build_registry(settings).ids(),
                 "llm": active_provider,
             }

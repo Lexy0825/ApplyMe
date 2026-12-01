@@ -3,8 +3,10 @@ import AppShell from "./components/AppShell";
 import Protected from "./components/Protected";
 import PublicShell from "./components/PublicShell";
 import Admin from "./pages/Admin";
+import Compliance from "./pages/Compliance";
 import Confirm from "./pages/Confirm";
 import Dashboard from "./pages/Dashboard";
+import Derisk from "./pages/Derisk";
 import JobDetail from "./pages/JobDetail";
 import JobNew from "./pages/JobNew";
 import Landing from "./pages/Landing";
@@ -22,6 +24,8 @@ export default function App() {
         <Route path="/iscriviti" element={<Signup />} />
         <Route path="/conferma" element={<Confirm />} />
         <Route path="/prezzi" element={<Pricing />} />
+        <Route path="/compliance" element={<Compliance />} />
+        <Route path="/derisk" element={<Derisk />} />
       </Route>
       <Route element={<Protected />}>
         <Route element={<AppShell />}>

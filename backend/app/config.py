@@ -89,6 +89,18 @@ class Settings(BaseSettings):
         "http://localhost:5174,http://127.0.0.1:5174"
     )
 
+    # --- Demo environment -------------------------------------------------
+    # A public demo is opt-in. It exposes /docs, /business/docs and the reset
+    # endpoint; it never bypasses authentication or RLS, and every demo row is
+    # filtered by `is_demo`.
+    demo_mode: bool = False
+    # A production boot with DEMO_MODE=true needs a second, explicit signal: a
+    # demo password on a public site is a cost, not a convenience.
+    demo_confirm_production: bool = False
+    demo_match_runs_per_day: int = 3
+    demo_uploads_per_day: int = 5
+    demo_tailorings_per_day: int = 20
+
     # --- Supabase --------------------------------------------------------
     supabase_url: str = ""
     supabase_anon_key: str = ""
@@ -347,6 +359,10 @@ class Settings(BaseSettings):
             problems.append("PDF_AGENT_TOKEN")
         if not self.groq_configured:
             problems.append("GROQ_API_KEY")
+        if self.demo_mode and self.is_production and not self.demo_confirm_production:
+            problems.append(
+                "DEMO_MODE richiede DEMO_CONFIRM_PRODUCTION=true in produzione"
+            )
         return problems
 
     def missing_dependencies(self) -> list[str]:

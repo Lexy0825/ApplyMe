@@ -50,7 +50,8 @@ def _client(stub: StubService) -> TestClient:
 def test_business_health_is_public_and_degraded_without_external_services():
     client = _client(StubService())
 
-    response = client.get("/health")
+    # The business surface keeps its own health view, now under its prefix.
+    response = client.get("/business/health")
 
     assert response.status_code == 200
     assert response.json()["service"] == "applyme-business"

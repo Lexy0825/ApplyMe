@@ -85,22 +85,18 @@ const rows: Row[] = [
   { label: "Verifica azienda e audit delle decisioni", values: [true, true, true, true] },
   { label: "DPA + documentazione AI Act", values: [true, true, true, true] },
   { label: "Onboarding", values: ["self-service", "email", "1h guidata", "dedicato"] },
+  { label: "Match run / mese", values: ["5", "20", "60", "200"] },
+  { label: "Posizioni davvero illimitate", values: [false, false, false, false] },
+  { label: "Oltre il tetto", values: ["bloccato", "8 €/contatto", "6 €/contatto", "5 €/contatto"] },
 ];
 
 const extras = [
   {
-    name: "Pay-per-contact",
-    price: "7 €",
-    detail: "per candidato che accetta il contatto · pacchetti da 10",
+    name: "Contatti oltre il tetto",
+    price: "da 5 €",
+    detail: "per richiesta di contatto oltre quelle incluse nel piano",
     copy:
-      "Paghi solo consenso ottenuto. Per aziende che fanno poche assunzioni ma non vogliono un abbonamento.",
-  },
-  {
-    name: "Success fee",
-    price: "590 €",
-    detail: "per assunzione, in alternativa all'abbonamento",
-    copy:
-      "Per PMI che preferiscono pagare il risultato. Richiede almeno una posizione attiva e la conferma dell'assunzione.",
+      "Il contatto resta una richiesta: il candidato deve accettare di condividerlo. Non vendiamo indirizzi, vendiamo l'accesso alla piattaforma.",
   },
   {
     name: "Setup multi-sede",
@@ -108,6 +104,13 @@ const extras = [
     detail: "una tantum",
     copy:
       "Mappatura di più sedi e famiglie di ruolo sui nostri filtri, con verifica dei requisiti obbligatori.",
+  },
+  {
+    name: "Campus",
+    price: "da 3.500 €",
+    detail: "setup una tantum + 2.900 €/anno per atenei e ITS",
+    copy:
+      "Database di studenti profilati, 500 profili attivi inclusi e 1.500 tailoring l'anno. Il setup copre DPIA, valutazione di conformità e documentazione tecnica.",
   },
 ];
 
@@ -173,10 +176,12 @@ export default function Pricing() {
           non l&apos;archivio di CV.
         </h1>
         <p className="prose">
-          Quattro piani per dimensioni diverse, più due modi alternativi di pagare
-          (per contatto e per assunzione). Verifica dell&apos;azienda, DPA e documentazione AI
-          Act sono inclusi in tutti i piani: non sono moduli a parte. I prezzi indicati sono
-          quelli di lancio per i primi 10 clienti.
+          Quattro piani per dimensioni diverse, con tetti dichiarati invece di &quot;illimitato&quot;:
+          ogni piano dice quante posizioni, quante persone e quante run include, e cosa succede
+          quando il tetto viene superato (la richiesta si blocca, non parte una fattura a
+          sorpresa). Verifica dell&apos;azienda, DPA e documentazione AI Act sono inclusi in
+          tutti i piani: non sono moduli a parte. I prezzi indicati sono quelli di lancio per i
+          primi 10 clienti.
         </p>
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "1.4rem" }}>
           <Link to="/iscriviti" className="button button-large">

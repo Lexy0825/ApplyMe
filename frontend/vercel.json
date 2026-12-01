@@ -5,14 +5,6 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/v1/:path*",
-      "destination": "https://applyme-api.vercel.app/v1/:path*"
-    },
-    {
-      "source": "/api/:path*",
-      "destination": "https://applyme-api.vercel.app/api/:path*"
-    },
-    {
       "source": "/:path*",
       "destination": "/index.html"
     }

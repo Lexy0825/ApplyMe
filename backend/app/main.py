@@ -35,6 +35,7 @@ from app.api import (
 from app.api.handlers import register_exception_handlers
 from app.business.models import BusinessHealthResponse
 from app.business.routes import router as business_router
+from app.questionnaires import routes as questionnaire_routes
 from app.config import Settings, get_settings
 from app.core.headers import apply_security_headers
 from app.core.rate_limit import PostgresRateLimiter, SlidingWindowLimiter
@@ -146,6 +147,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.business_rate_limiter = _limiter(
         settings.business_match_rate_limit_per_minute, 60
     )
+    app.state.business_write_limiter = _limiter(
+        settings.business_write_rate_limit_per_minute, 60
+    )
     app.state.user_rate_limiters = {
         "search": _limiter(settings.search_rate_limit_per_minute, 60),
         "llm": _limiter(settings.llm_rate_limit_per_minute, 60),
@@ -205,6 +209,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Business portal, mounted in the same process: the router already carries
     # the `/business/v1` prefix and degrades if its limiter is missing.
     app.include_router(business_router)
+    # Questionari: pagina pubblica del candidato, esercitazione B2C e lato HR.
+    app.include_router(questionnaire_routes.router, prefix=prefix)
+    app.include_router(questionnaire_routes.interview_router, prefix=prefix)
+    app.include_router(questionnaire_routes.business_router)
 
     if docs_enabled:
 

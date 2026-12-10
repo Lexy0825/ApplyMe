@@ -482,8 +482,77 @@ function mapContact(raw: BackendContact): JobContact {
   };
 }
 
+export interface QuestionnaireQuestion {
+  id: string;
+  kind: "choice" | "open";
+  prompt: string;
+  options?: string[] | null;
+  skill?: string | null;
+}
+
+export interface PublicQuestionnaire {
+  status: string;
+  company_name: string;
+  job_title: string | null;
+  expires_at: string | null;
+  questions: QuestionnaireQuestion[];
+}
+
+export interface AnswerFeedback {
+  question_id: string;
+  verdict?: string | null;
+  feedback?: string | null;
+  correct?: boolean | null;
+}
+
+export interface AnswerResult {
+  score: number;
+  summary: string;
+  items: AnswerFeedback[];
+}
+
+export async function getQuestionnaire(token: string): Promise<PublicQuestionnaire> {
+  return request<PublicQuestionnaire>(`/v1/questionnaires/${encodeURIComponent(token)}`);
+}
+
+export async function submitQuestionnaire(
+  token: string,
+  answers: { question_id: string; value: string | number }[],
+): Promise<AnswerResult> {
+  return request<AnswerResult>(
+    `/v1/questionnaires/${encodeURIComponent(token)}/submit`,
+    { method: "POST", body: JSON.stringify({ answers }) },
+    120000,
+  );
+}
+
+export async function startPractice(
+  jobId: string,
+): Promise<{ questions: QuestionnaireQuestion[] }> {
+  return request<{ questions: QuestionnaireQuestion[] }>(
+    "/v1/interview/practice",
+    { method: "POST", body: JSON.stringify({ job_id: jobId }) },
+    120000,
+  );
+}
+
+export async function evaluatePractice(
+  questions: QuestionnaireQuestion[],
+  answers: { question_id: string; value: string | number }[],
+): Promise<AnswerResult> {
+  return request<AnswerResult>(
+    "/v1/interview/evaluate",
+    { method: "POST", body: JSON.stringify({ questions, answers }) },
+    120000,
+  );
+}
+
 export const api = {
   uploadAndParseCv,
+  getQuestionnaire,
+  submitQuestionnaire,
+  startPractice,
+  evaluatePractice,
   extractProfileFromVersion,
   async getProfile(): Promise<ApiResult<Profile>> {
     const data = await request<Profile>("/api/profile");

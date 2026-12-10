@@ -1,8 +1,12 @@
 import { ArrowRight } from "lucide-react";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { Logo } from "./AppShell";
 
 export default function PublicShell() {
+  const { pathname } = useLocation();
+  // La home è a schermo intero: header e footer li disegna la landing stessa.
+  if (pathname === "/") return <Outlet />;
+
   return (
     <div className="public-frame">
       <header className="public-topbar">

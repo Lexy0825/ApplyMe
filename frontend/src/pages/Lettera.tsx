@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, ExternalLink, Mail } from "lucide-react";
+import { ArrowRight, Download, ExternalLink, Mail } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Badge } from "../components/Badge";
 import { Button, buttonClass } from "../components/Button";
@@ -430,6 +430,20 @@ export default function Lettera() {
               <Note tone="success" title="Lettera approvata">
                 Ora puoi inviare la candidatura via email con CV e lettera in allegato.
               </Note>
+            ) : null}
+            {ready ? (
+              <div className="rounded-xl border border-rule bg-surface px-4 py-3">
+                <p className="text-[13px] leading-relaxed text-ink-soft">
+                  Prima di inviare puoi esercitarti: quattro domande sull&apos;azienda e sulle
+                  competenze del tuo CV, con un commento su ogni risposta.
+                </p>
+                <Link
+                  to={`/esercitati/${jobId}`}
+                  className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink underline underline-offset-4 hover:text-pop"
+                >
+                  Esercitati su questo annuncio <ArrowRight size={14} aria-hidden />
+                </Link>
+              </div>
             ) : null}
           </div>
 

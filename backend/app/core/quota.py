@@ -56,6 +56,8 @@ def credit_cost(kind: str, settings: Settings) -> int:
     table = {
         "tailoring": settings.ai_credits_cost_tailoring,
         "letter": settings.ai_credits_cost_letter,
+        "interview": settings.ai_credits_cost_interview,
+        "questionnaire": settings.ai_credits_cost_questionnaire,
     }
     if kind not in table:
         raise ValueError(f"unknown credit kind: {kind}")

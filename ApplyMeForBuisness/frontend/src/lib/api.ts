@@ -239,6 +239,44 @@ export function onboard(payload: {
   });
 }
 
+export interface QuestionnaireQuestion {
+  id: string;
+  kind: "choice" | "open";
+  prompt: string;
+  options?: string[] | null;
+  skill?: string | null;
+}
+
+export interface Questionnaire {
+  id: string;
+  token: string;
+  status: string;
+  job_title?: string | null;
+  candidate_ref?: string | null;
+  questions: QuestionnaireQuestion[];
+  created_at?: string | null;
+  expires_at?: string | null;
+  submitted_at?: string | null;
+  score?: number | null;
+  link: string;
+}
+
+export function createQuestionnaire(payload: {
+  job_id?: string;
+  match_candidate_id?: string;
+  choice_questions: { prompt: string; options: string[]; correct_index: number }[];
+}): Promise<Questionnaire> {
+  return business<Questionnaire>("/questionnaires", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listQuestionnaires(jobId?: string): Promise<Questionnaire[]> {
+  const query = jobId ? `?job_id=${encodeURIComponent(jobId)}` : "";
+  return business<Questionnaire[]>(`/questionnaires${query}`);
+}
+
 export function listJobs(): Promise<JobDraft[]> {
   return business<JobDraft[]>("/job-drafts");
 }

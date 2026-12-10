@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, CircleAlert, LoaderCircle, Play, Save, Send, Sparkles } from "lucide-react";
 import {
@@ -13,6 +13,12 @@ import {
 } from "../lib/api";
 import type { JobDraft, JobRequirements, MatchCandidate, MatchRun, WorkMode } from "../types";
 import StatusBadge from "../components/StatusBadge";
+import QuestionnairePanel from "../components/QuestionnairePanel";
+
+// A run that never advances must not turn into an endless poll loop.
+const POLL_FIRST_DELAY_MS = 1400;
+const POLL_MAX_DELAY_MS = 6000;
+const POLL_MAX_ATTEMPTS = 25;
 
 const MODES: { value: WorkMode; label: string }[] = [
   { value: "on-site", label: "In sede" },
@@ -53,6 +59,7 @@ export default function JobDetail() {
   const [openContact, setOpenContact] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [contacted, setContacted] = useState<Record<string, string>>({});
+  const poll = useRef<{ runId: string; attempts: number }>({ runId: "", attempts: 0 });
 
   useEffect(() => {
     let active = true;
@@ -77,6 +84,17 @@ export default function JobDetail() {
 
   useEffect(() => {
     if (!run || (run.status !== "queued" && run.status !== "running")) return;
+    if (poll.current.runId !== run.id) {
+      poll.current = { runId: run.id, attempts: 0 };
+    }
+    if (poll.current.attempts >= POLL_MAX_ATTEMPTS) {
+      setError(
+        "Il matching non ha risposto in tempo. Apri la dashboard e riprova tra poco.",
+      );
+      return;
+    }
+    const attempt = poll.current.attempts;
+    poll.current.attempts = attempt + 1;
     let active = true;
     const timer = window.setTimeout(() => {
       void getRun(run.id)
@@ -94,7 +112,7 @@ export default function JobDetail() {
         .catch((cause: unknown) => {
           if (active) setError(cause instanceof Error ? cause.message : "Polling non riuscito.");
         });
-    }, 1400);
+    }, Math.min(POLL_FIRST_DELAY_MS * (attempt + 1), POLL_MAX_DELAY_MS));
     return () => {
       active = false;
       window.clearTimeout(timer);
@@ -375,6 +393,10 @@ export default function JobDetail() {
             ))}
           </div>
         </section>
+      ) : null}
+
+      {candidates.length ? (
+        <QuestionnairePanel jobId={id} candidates={candidates} />
       ) : null}
     </>
   );

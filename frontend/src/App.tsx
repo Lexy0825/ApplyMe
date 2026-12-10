@@ -18,6 +18,8 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Lettera = lazy(() => import("./pages/Lettera"));
 const NonTrovata = lazy(() => import("./pages/NonTrovata"));
 const Profilo = lazy(() => import("./pages/Profilo"));
+const Questionario = lazy(() => import("./pages/Questionario"));
+const Esercitati = lazy(() => import("./pages/Esercitati"));
 const Ricerca = lazy(() => import("./pages/Ricerca"));
 const Tailoring = lazy(() => import("./pages/Tailoring"));
 
@@ -65,6 +67,8 @@ export default function App() {
           <Route path="conferma-email" element={<ConfermaEmail />} />
           <Route path="auth/conferma" element={<ConfermaAccount />} />
           <Route path="business" element={<Business />} />
+          {/* Pagina pubblica del questionario: si apre dal link con token. */}
+          <Route path="questionario/:token" element={<Questionario />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="cookie" element={<Cookie />} />
           <Route path="termini" element={<Termini />} />
@@ -93,6 +97,7 @@ export default function App() {
             <Route path="annunci/:jobId" element={<AnnuncioDettaglio />} />
             <Route path="tailoring/:jobId" element={<Tailoring />} />
             <Route path="lettera/:jobId" element={<Lettera />} />
+            <Route path="esercitati/:jobId" element={<Esercitati />} />
             <Route path="applicazioni" element={<Applicazioni />} />
             <Route path="impostazioni" element={<Impostazioni />} />
           </Route>

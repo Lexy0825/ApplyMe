@@ -150,6 +150,9 @@ class Settings(BaseSettings):
     ai_credits_pass: int = 40
     ai_credits_cost_tailoring: int = 1
     ai_credits_cost_letter: int = 1
+    # Esercitazione del colloquio (B2C) e questionario generato (B2B).
+    ai_credits_cost_interview: int = 1
+    ai_credits_cost_questionnaire: int = 1
 
     # Public waitlist: no account, so it is limited per IP and per email.
     waitlist_rate_limit_per_hour: int = 10
@@ -176,15 +179,23 @@ class Settings(BaseSettings):
     business_admin_email: str = ""
     business_admin_emails: str = ""
     business_portal_url: str = "http://127.0.0.1:5174"
+    # Link pubblici (questionario) e indirizzi mostrati sulle due home.
+    public_app_url: str = "http://127.0.0.1:5173"
+    support_email: str = "ciao@example.com"
+    sales_email: str = "business@example.com"
+    questionnaire_ttl_days: int = 14
     business_cors_origins: str = (
         "http://localhost:5174,http://127.0.0.1:5174"
     )
-    # background: respond immediately and execute after the request. sync is
-    # useful for local tests and single-process deployments.
-    business_match_execution_mode: str = "background"
+    # sync: run the match inside the request (safe on serverless, where a
+    # background task is frozen after the response). worker: leave the run
+    # queued for a durable worker, which must exist outside this app.
+    business_match_execution_mode: str = "sync"
     business_prefilter_limit: int = 400
     business_max_results: int = 100
     business_match_rate_limit_per_minute: int = 20
+    # Writes other than a match (onboarding, job drafts, contact requests).
+    business_write_rate_limit_per_minute: int = 30
 
     # --- LLM providers ---------------------------------------------------
     llm_provider: str = "auto"  # auto | groq | gemini | fake
@@ -193,6 +204,11 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
+    # Hard cap on generated tokens: without it an answer has no price ceiling.
+    llm_max_output_tokens: int = 1200
+    # Listino del provider, per milione di token. Zero = costo non stimato.
+    llm_price_input_usd_per_million: float = 0.0
+    llm_price_output_usd_per_million: float = 0.0
 
     # --- PDF Agent -------------------------------------------------------
     pdf_agent_url: str = ""
@@ -207,6 +223,10 @@ class Settings(BaseSettings):
     source_timeout_seconds: float = 15.0
     source_max_results: int = 40
     source_rate_limit_per_minute: int = 12
+    # Fan-out is parallel with one wall-clock budget: a slow source cannot add
+    # its own timeout to every other source.
+    source_fanout_budget_seconds: float = 20.0
+    source_fanout_workers: int = 4
     # Adzuna: chiave gratuita self-service su developer.adzuna.com.
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""
@@ -247,6 +267,9 @@ class Settings(BaseSettings):
 
     # --- Uploads ---------------------------------------------------------
     max_cv_bytes: int = 8 * 1024 * 1024
+    # Per-user storage quota, applied by the backend (not only by the UI).
+    max_cv_documents: int = 5
+    max_cv_storage_bytes: int = 25 * 1024 * 1024
 
     # --- Derived helpers -------------------------------------------------
     @property

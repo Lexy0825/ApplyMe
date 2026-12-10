@@ -127,6 +127,9 @@ class QuestionnaireService:
         self.settings = settings
         self.client = client
         self.llm = llm or build_llm(settings)
+        # Origine della richiesta in corso: serve quando PUBLIC_APP_URL non è
+        # impostata, così il link non punta a localhost in produzione.
+        self.base_url = ""
 
     # --- reads -----------------------------------------------------------
     def _rows(self, query: Any) -> list[dict[str, Any]]:
@@ -232,7 +235,7 @@ class QuestionnaireService:
 
     # --- output ----------------------------------------------------------
     def _link(self, token: str) -> str:
-        base = (self.settings.public_app_url or "").rstrip("/")
+        base = (self.settings.public_app_url or self.base_url or "").rstrip("/")
         return f"{base}/questionario/{token}" if base else f"/questionario/{token}"
 
     def _out(self, row: dict[str, Any], *, job_title: str | None = None) -> QuestionnaireOut:

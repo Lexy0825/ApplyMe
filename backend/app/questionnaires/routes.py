@@ -36,10 +36,13 @@ business_router = APIRouter(prefix="/business/v1/questionnaires", tags=["busines
 
 
 def questionnaire_service(
+    request: Request,
     settings: Annotated[Settings, Depends(settings_dep)],
     db: Annotated[SupabaseGateway, Depends(service_client)],
 ) -> QuestionnaireService:
-    return QuestionnaireService(settings, db)
+    service = QuestionnaireService(settings, db)
+    service.base_url = str(request.base_url).rstrip("/")
+    return service
 
 
 def public_rate_limit(request: Request) -> None:

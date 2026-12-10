@@ -180,7 +180,8 @@ class Settings(BaseSettings):
     business_admin_emails: str = ""
     business_portal_url: str = "http://127.0.0.1:5174"
     # Link pubblici (questionario) e indirizzi mostrati sulle due home.
-    public_app_url: str = "http://127.0.0.1:5173"
+    # Vuoto: il link usa l'origine della richiesta, così non finisce su localhost.
+    public_app_url: str = ""
     support_email: str = "ciao@example.com"
     sales_email: str = "business@example.com"
     questionnaire_ttl_days: int = 14

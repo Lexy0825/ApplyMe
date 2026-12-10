@@ -12,7 +12,7 @@ from app.core import errors
 from app.llm.base import LLMResult
 from app.questionnaires import generator
 from app.questionnaires.models import ChoiceQuestionIn, QuestionnaireCreate
-from app.questionnaires.service import _flatten, combine_score
+from app.questionnaires.service import _flatten, _profile_text, combine_score
 
 
 class StubLLM:
@@ -85,6 +85,24 @@ def test_score_splits_between_closed_and_open_questions() -> None:
     assert combine_score(choice_total=2, choice_correct=0, open_total=2, open_score=0) == 0
     # Un solo tipo di domanda usa tutto il punteggio, non metà.
     assert combine_score(choice_total=2, choice_correct=2, open_total=0, open_score=0) == 100
+
+
+def test_profile_without_cv_still_gives_the_model_competences() -> None:
+    # La shortlist demo non ha CV: senza questo testo il questionario non parte.
+    text = _profile_text(
+        {
+            "headline": "Product manager, mid · product",
+            "role_families": ["product", "software"],
+            "skills": ["roadmap", "analytics"],
+            "languages": ["italian", "english"],
+            "seniority_band": 2,
+            "years_experience": 3.4,
+        }
+    )
+    assert "Product manager" in text
+    assert "roadmap" in text
+    assert "3.4" in text
+    assert _profile_text({}) == ""
 
 
 def test_cv_json_becomes_plain_text() -> None:

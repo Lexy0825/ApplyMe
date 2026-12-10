@@ -119,7 +119,8 @@ export default function QuestionnairePanel({
       </div>
       <p className="quiet small">
         Due domande a scelta multipla le scrivi tu. Le due domande aperte le prepara ApplyMe dal CV
-        del candidato scelto. Il candidato risponde da un link, senza account.
+        del candidato scelto, o dal suo profilo se il CV non c&apos;è. Il candidato risponde da un
+        link, senza account.
       </p>
 
       {created ? (
@@ -199,8 +200,8 @@ export default function QuestionnairePanel({
             )}
           </button>
           <p className="quiet small">
-            La generazione usa il modello e richiede il CV del candidato: se non c&apos;è, il
-            questionario non parte.
+            La generazione usa il modello. Le domande aperte partono dal CV del candidato; se il
+            CV non c&apos;è, partono dalle competenze del suo profilo.
           </p>
         </>
       )}

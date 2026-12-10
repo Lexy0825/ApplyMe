@@ -67,6 +67,36 @@ def _parse(value: Any) -> datetime | None:
         return None
 
 
+def _profile_text(profile: dict[str, Any]) -> str:
+    """The candidate's own data, used when there is no CV version.
+
+    A shortlisted profile always carries headline, skills and seniority. The
+    demo pool has no CV at all, so without this fallback no questionnaire could
+    ever be created from the shortlist.
+    """
+    parts: list[str] = []
+    headline = str(profile.get("headline") or "").strip()
+    if headline:
+        parts.append(f"Ruolo: {headline}")
+    for key, label in (
+        ("role_families", "Famiglie di ruolo"),
+        ("skills", "Competenze"),
+        ("languages", "Lingue"),
+        ("locations", "Località"),
+        ("work_modes", "Modalità di lavoro"),
+    ):
+        values = profile.get(key) or []
+        if isinstance(values, list) and values:
+            parts.append(f"{label}: {', '.join(str(item) for item in values)}")
+    years = profile.get("years_experience")
+    if years is not None:
+        parts.append(f"Anni di esperienza: {years}")
+    band = profile.get("seniority_band")
+    if band is not None:
+        parts.append(f"Seniority (1-5): {band}")
+    return "\n".join(parts)
+
+
 def _flatten(value: Any, *, depth: int = 0) -> str:
     """Turn the stored CV JSON into plain text for the model."""
     if depth > 6:
@@ -150,15 +180,19 @@ class QuestionnaireService:
     def _cv_text_for_profile(self, profile_id: str) -> str:
         rows = self._rows(
             self.client.table("candidate_search_profiles")
-            .select("user_id")
+            .select(
+                "user_id,headline,role_families,skills,languages,locations,"
+                "work_modes,seniority_band,years_experience"
+            )
             .eq("id", profile_id)
             .limit(1)
         )
         if not rows:
             return ""
-        user_id = str(rows[0].get("user_id") or "")
+        profile = rows[0]
+        user_id = str(profile.get("user_id") or "")
         if not user_id:
-            return ""
+            return _profile_text(profile)
         versions = self._rows(
             self.client.table("cv_versions")
             .select("content,status,created_at")
@@ -167,10 +201,11 @@ class QuestionnaireService:
             .limit(5)
         )
         if not versions:
-            return ""
+            return _profile_text(profile)
         approved = [row for row in versions if row.get("status") == "approved"]
         chosen = (approved or versions)[0]
-        return _flatten(chosen.get("content") or {})[:12000]
+        text = _flatten(chosen.get("content") or {})[:12000]
+        return text or _profile_text(profile)
 
     def _cv_text_for_user(self, user_id: str) -> str:
         versions = self._rows(
@@ -252,8 +287,8 @@ class QuestionnaireService:
 
         if not cv_text:
             raise errors.bad_request(
-                "Per le due domande aperte serve il CV del candidato: scegli un "
-                "candidato dalla shortlist di un annuncio.",
+                "Per le due domande aperte servono le competenze del candidato: "
+                "scegli un candidato dalla shortlist di un annuncio.",
                 code="candidate_cv_missing",
             )
 

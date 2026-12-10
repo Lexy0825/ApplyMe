@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request, status
+from fastapi import APIRouter, Depends, Header, Query, Request, status
 
 from app.api.deps import gateway, require_user, settings_dep
 from app.business.models import (
@@ -15,6 +15,8 @@ from app.business.models import (
     CompanyAccountOut,
     ContactRequestCreate,
     ContactRequestOut,
+    EntitlementOut,
+    EntitlementUpdateRequest,
     JobDraftCreate,
     JobDraftOut,
     JobDraftUpdate,
@@ -42,6 +44,21 @@ def business_service(
     return BusinessService(settings, BusinessRepository(db.service()))
 
 
+def _enforce_write_limit(request: Request, user: UserContext) -> None:
+    """Cap writes other than a match (onboarding, drafts, contact requests)."""
+    limiter = getattr(request.app.state, "business_write_limiter", None)
+    if limiter is None:
+        return
+    retry_after = limiter.hit(f"write:{user.user_id}")
+    if retry_after is not None:
+        raise errors.ApiError(
+            429,
+            errors.RATE_LIMITED,
+            "Hai fatto troppe modifiche. Attendi prima di riprovare.",
+            details={"retry_after_seconds": retry_after},
+        )
+
+
 @router.get("/me", response_model=CompanyAccountOut, summary="Current company account")
 def me(
     user: Annotated[UserContext, Depends(require_user)],
@@ -58,9 +75,11 @@ def me(
 )
 def onboarding(
     payload: OnboardingRequest,
+    request: Request,
     user: Annotated[UserContext, Depends(require_user)],
     service: Annotated[BusinessService, Depends(business_service)],
 ) -> OnboardingOut:
+    _enforce_write_limit(request, user)
     return service.onboard(user, payload.model_dump())
 
 
@@ -84,9 +103,11 @@ def list_job_drafts(
 )
 def create_job_draft(
     payload: JobDraftCreate,
+    request: Request,
     user: Annotated[UserContext, Depends(require_user)],
     service: Annotated[BusinessService, Depends(business_service)],
 ) -> JobDraftOut:
+    _enforce_write_limit(request, user)
     return service.create_job(
         user, payload.title, payload.description, payload.requirements
     )
@@ -113,9 +134,11 @@ def get_job_draft(
 def update_job_draft(
     job_id: str,
     payload: JobDraftUpdate,
+    request: Request,
     user: Annotated[UserContext, Depends(require_user)],
     service: Annotated[BusinessService, Depends(business_service)],
 ) -> JobDraftOut:
+    _enforce_write_limit(request, user)
     return service.update_job(
         user,
         job_id,
@@ -132,10 +155,12 @@ def update_job_draft(
 )
 def analyze_job_draft(
     job_id: str,
+    request: Request,
     user: Annotated[UserContext, Depends(require_user)],
     service: Annotated[BusinessService, Depends(business_service)],
     payload: JobRequirements | None = None,
 ) -> JobDraftOut:
+    _enforce_write_limit(request, user)
     return service.analyze_job(user, job_id, payload)
 
 
@@ -148,7 +173,6 @@ def analyze_job_draft(
 def start_match_run(
     job_id: str,
     request: Request,
-    background_tasks: BackgroundTasks,
     user: Annotated[UserContext, Depends(require_user)],
     service: Annotated[BusinessService, Depends(business_service)],
     settings: Annotated[Settings, Depends(settings_dep)],
@@ -167,12 +191,26 @@ def start_match_run(
             )
     run, replayed = service.start_run(user, job_id, idempotency_key or "")
     if not replayed:
-        if (settings.business_match_execution_mode or "background").lower() == "sync":
+        # Serverless functions freeze after the response: a background task
+        # would leave the run "queued" forever. Matching is short, so it runs
+        # inline unless a durable worker is explicitly configured.
+        if (settings.business_match_execution_mode or "sync").lower() != "worker":
             service.execute_run(str(run.id))
             run = service.get_run(user, str(run.id))
-        else:
-            background_tasks.add_task(service.execute_run, str(run.id))
     return run
+
+
+@router.get(
+    "/job-drafts/{job_id}/match-runs",
+    response_model=MatchRunOut | None,
+    summary="Latest match run of a job, so the shortlist survives a reload",
+)
+def latest_match_run(
+    job_id: str,
+    user: Annotated[UserContext, Depends(require_user)],
+    service: Annotated[BusinessService, Depends(business_service)],
+) -> MatchRunOut | None:
+    return service.latest_run(user, job_id)
 
 
 @router.get(
@@ -211,9 +249,11 @@ def list_match_candidates(
 def contact_request(
     result_id: str,
     payload: ContactRequestCreate,
+    request: Request,
     user: Annotated[UserContext, Depends(require_user)],
     service: Annotated[BusinessService, Depends(business_service)],
 ) -> ContactRequestOut:
+    _enforce_write_limit(request, user)
     return service.request_contact(user, result_id, payload.message)
 
 
@@ -228,6 +268,36 @@ def candidate_visibility(
     service: Annotated[BusinessService, Depends(business_service)],
 ) -> CandidateVisibilityOut:
     return service.set_candidate_visibility(user, payload.model_dump())
+
+
+@router.get(
+    "/admin/companies/{business_id}/entitlement",
+    response_model=EntitlementOut,
+    summary="Read a company plan and the caps the service enforces",
+)
+def get_company_entitlement(
+    business_id: str,
+    user: Annotated[UserContext, Depends(require_user)],
+    service: Annotated[BusinessService, Depends(business_service)],
+) -> EntitlementOut:
+    return service.get_entitlement(user, business_id)
+
+
+@router.put(
+    "/admin/companies/{business_id}/entitlement",
+    response_model=EntitlementOut,
+    summary="Set a company plan and its caps",
+)
+def set_company_entitlement(
+    business_id: str,
+    payload: EntitlementUpdateRequest,
+    user: Annotated[UserContext, Depends(require_user)],
+    service: Annotated[BusinessService, Depends(business_service)],
+) -> EntitlementOut:
+    overrides = payload.model_dump(exclude_none=True, exclude={"plan", "status"})
+    return service.set_entitlement(
+        user, business_id, payload.plan, payload.status, overrides
+    )
 
 
 @router.get(

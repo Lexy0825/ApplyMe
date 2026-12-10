@@ -1,7 +1,13 @@
-import { useState } from "react";
-import { ArrowRight, Check, Copy, LoaderCircle } from "lucide-react";
-import { createQuestionnaire, type Questionnaire } from "../lib/api";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowRight, Check, Copy, ExternalLink, LoaderCircle } from "lucide-react";
+import { createQuestionnaire, listQuestionnaires, type Questionnaire } from "../lib/api";
 import type { MatchCandidate } from "../types";
+
+function statusLabel(status: string): string {
+  return (
+    { sent: "In attesa di risposta", submitted: "Risposto", expired: "Scaduto" }[status] ?? status
+  );
+}
 
 interface Draft {
   prompt: string;
@@ -68,6 +74,21 @@ export default function QuestionnairePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [items, setItems] = useState<Questionnaire[]>([]);
+  const [listError, setListError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setItems(await listQuestionnaires(jobId));
+      setListError(null);
+    } catch (cause) {
+      setListError(cause instanceof Error ? cause.message : "Elenco non disponibile.");
+    }
+  }, [jobId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   const valid =
     Boolean(candidateId) &&
@@ -94,6 +115,7 @@ export default function QuestionnairePanel({
         })),
       });
       setCreated(next);
+      void refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Creazione non riuscita.");
     } finally {
@@ -205,6 +227,34 @@ export default function QuestionnairePanel({
           </p>
         </>
       )}
+
+      <div className="questionnaire-list">
+        <p className="eyebrow">Questionari di questo annuncio</p>
+        {listError ? <p className="form-error">{listError}</p> : null}
+        {items.length ? (
+          <ul>
+            {items.map((item) => (
+              <li key={item.id}>
+                <div>
+                  <strong>{item.candidate_ref || "Candidato"}</strong>
+                  <span className="quiet small">
+                    {statusLabel(item.status)}
+                    {item.score != null ? ` · ${item.score}/100` : ""}
+                    {item.created_at
+                      ? ` · ${new Intl.DateTimeFormat("it-IT", { dateStyle: "short" }).format(new Date(item.created_at))}`
+                      : ""}
+                  </span>
+                </div>
+                <a href={item.link} target="_blank" rel="noreferrer" className="text-link">
+                  Apri <ExternalLink size={13} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="quiet small">Nessun questionario per questo annuncio.</p>
+        )}
+      </div>
     </section>
   );
 }

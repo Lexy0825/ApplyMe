@@ -6,6 +6,7 @@ import {
   analyzeJob,
   getCandidates,
   getJob,
+  getLatestRun,
   getRun,
   requestContact,
   startMatch,
@@ -64,12 +65,19 @@ export default function JobDetail() {
   useEffect(() => {
     let active = true;
     void getJob(id)
-      .then((next) => {
+      .then(async (next) => {
         if (!active) return;
         setJob(next);
         setTitle(next.title);
         setDescription(next.description);
         setRequirements(next.requirements);
+        // L'ultima shortlist resta visibile dopo un ricaricamento della pagina.
+        const previous = await getLatestRun(id).catch(() => null);
+        if (!active || !previous) return;
+        setRun(previous);
+        if (previous.status === "completed") {
+          setCandidates(await getCandidates(previous.id).catch(() => []));
+        }
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : "Bozza non trovata.");

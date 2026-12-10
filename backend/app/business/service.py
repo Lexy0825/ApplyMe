@@ -17,12 +17,14 @@ from app.business.models import (
     CandidateVisibilityOut,
     CompanyAccountOut,
     ContactRequestOut,
+    EntitlementOut,
     JobDraftOut,
     JobRequirements,
     MatchCandidateOut,
     MatchRunOut,
     OnboardingOut,
 )
+from app.business.plans import DEFAULT_PLAN, entitlement_values, plan_names
 from app.config import Settings
 from app.core import errors
 from app.core.security import UserContext
@@ -67,6 +69,29 @@ def run_out(row: dict[str, Any]) -> MatchRunOut:
         requirements_hash=row["requirements_hash"],
         created_at=row.get("created_at"),
         completed_at=row.get("completed_at"),
+    )
+
+
+def _as_int(value: Any) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def entitlement_out(row: dict[str, Any]) -> EntitlementOut:
+    return EntitlementOut(
+        plan=str(row.get("plan") or DEFAULT_PLAN),
+        status=str(row.get("status") or "active"),
+        max_active_jobs=int(row.get("max_active_jobs") or 0),
+        max_users=int(row.get("max_users") or 0),
+        max_match_runs_month=int(row.get("max_match_runs_month") or 0),
+        max_contacts_month=int(row.get("max_contacts_month") or 0),
+        max_candidates_per_run=int(row.get("max_candidates_per_run") or 0),
+        max_tailorings_month=int(row.get("max_tailorings_month") or 0),
+        runs_used=int(row.get("runs_used") or 0),
+        contacts_used=int(row.get("contacts_used") or 0),
+        tailorings_used=int(row.get("tailorings_used") or 0),
     )
 
 
@@ -128,6 +153,11 @@ class BusinessService:
                 details={"status": existing.get("status")},
             )
         account = self.repository.create_account(str(user.user_id), payload)
+        # Fail-closed: every company starts on the conservative trial plan, and
+        # only an admin can move it to a paid catalogue.
+        self.repository.create_entitlement(
+            str(account["id"]), DEFAULT_PLAN, entitlement_values(DEFAULT_PLAN)
+        )
         notification_status = self._notify_admin(account)
         messages = {
             "sent": "Richiesta inviata: l'admin riceverà l'email di verifica.",
@@ -210,6 +240,7 @@ class BusinessService:
         self, user: UserContext, title: str, description: str, provided: JobRequirements | None
     ) -> JobDraftOut:
         account = self.require_verified(user)
+        self._require_job_slot(str(account["id"]))
         requirements = extract_requirements(title, description, provided)
         status = "analyzed" if provided else "draft"
         row = self.repository.create_job(
@@ -293,6 +324,76 @@ class BusinessService:
             "warnings": warnings,
         }
 
+    # --- plan limits ------------------------------------------------------
+    @staticmethod
+    def _limit_error(
+        reason: str,
+        *,
+        limit: int | None = None,
+        used: int | None = None,
+        plan: str | None = None,
+    ) -> errors.ApiError:
+        messages = {
+            "no_entitlement": (
+                "Nessun piano attivo per questa azienda: contatta ApplyMe per attivarlo."
+            ),
+            "past_due": "Il pagamento del piano è scaduto: contatta ApplyMe per riattivarlo.",
+            "suspended": "Il piano è sospeso: contatta ApplyMe per riattivarlo.",
+            "runs_exhausted": "Hai esaurito le run di matching del periodo.",
+            "contacts_exhausted": "Hai esaurito le richieste di contatto del periodo.",
+            "jobs_exhausted": "Hai raggiunto il numero di posizioni aperte del tuo piano.",
+        }
+        details: dict[str, Any] = {"reason": reason}
+        if limit is not None:
+            details["limit"] = limit
+        if used is not None:
+            details["used"] = used
+        if plan:
+            details["plan"] = plan
+        return errors.ApiError(
+            402,
+            errors.PLAN_LIMIT_REACHED,
+            messages.get(reason, "Limite del piano raggiunto."),
+            details=details,
+        )
+
+    def _entitlement(self, business_id: str) -> dict[str, Any]:
+        row = self.repository.entitlement_for(business_id)
+        if not row:
+            raise self._limit_error("no_entitlement")
+        return row
+
+    def _require_active_plan(self, business_id: str) -> dict[str, Any]:
+        entitlement = self._entitlement(business_id)
+        status = str(entitlement.get("status") or "")
+        if status != "active":
+            raise self._limit_error(status, plan=str(entitlement.get("plan") or ""))
+        return entitlement
+
+    def _require_job_slot(self, business_id: str) -> None:
+        entitlement = self._require_active_plan(business_id)
+        limit = int(entitlement.get("max_active_jobs") or 0)
+        used = self.repository.active_jobs_count(business_id)
+        if used >= limit:
+            raise self._limit_error(
+                "jobs_exhausted",
+                limit=limit,
+                used=used,
+                plan=str(entitlement.get("plan") or ""),
+            )
+
+    def _consume(self, business_id: str, counter: str, exhausted: str) -> None:
+        """Spend one atomic slot, or fail with 402 before doing the work."""
+        result = getattr(self.repository, counter)(business_id)
+        if result.get("allowed"):
+            return
+        reason = str(result.get("reason") or exhausted)
+        raise self._limit_error(
+            reason,
+            limit=_as_int(result.get("limit")),
+            used=_as_int(result.get("used")),
+        )
+
     # --- matching ---------------------------------------------------------
     def start_run(
         self, user: UserContext, job_id: str, idempotency_key: str
@@ -321,6 +422,7 @@ class BusinessService:
             raise errors.bad_request(
                 "Aggiungi almeno una famiglia di ruolo prima di avviare il matching."
             )
+        self._consume(str(account["id"]), "consume_run", "runs_exhausted")
         run = self.repository.create_run(
             business_id=str(account["id"]),
             job_id=job_id,
@@ -331,6 +433,15 @@ class BusinessService:
             str(account["id"]), job_id, {"status": "matching"}
         )
         return run_out(run), False
+
+    def latest_run(self, user: UserContext, job_id: str) -> MatchRunOut | None:
+        """The most recent run of a job, or None when the job was never matched."""
+        account = self.require_verified(user)
+        job = self.repository.get_job(str(account["id"]), job_id)
+        if not job:
+            raise errors.not_found("business_job_draft", job_id)
+        row = self.repository.latest_run(str(account["id"]), job_id)
+        return run_out(row) if row else None
 
     def execute_run(self, run_id: str) -> None:
         started = time.perf_counter()
@@ -350,9 +461,14 @@ class BusinessService:
             if not job:
                 raise RuntimeError("job_not_found")
             requirements = JobRequirements.model_validate(job.get("requirements") or {})
+            entitlement = self.repository.entitlement_for(str(run["business_id"])) or {}
+            prefilter_limit = max(1, min(self.settings.business_prefilter_limit, 1000))
+            per_run_cap = int(entitlement.get("max_candidates_per_run") or 0)
+            if per_run_cap:
+                prefilter_limit = min(prefilter_limit, per_run_cap)
             candidate_rows = self.repository.prefilter_candidates(
                 requirements.model_dump(mode="json"),
-                limit=max(1, min(self.settings.business_prefilter_limit, 1000)),
+                limit=prefilter_limit,
                 embedding=hash_embedding(requirements.query or job["title"]),
             )
             ranked, counts = rank_candidates(
@@ -461,6 +577,7 @@ class BusinessService:
                 "Hai già inviato una richiesta di contatto per questo candidato.",
                 code="contact_request_exists",
             )
+        self._consume(str(account["id"]), "consume_contact", "contacts_exhausted")
         row = self.repository.create_contact_request(
             business_id=str(account["id"]),
             run_id=str(result["run_id"]),
@@ -533,6 +650,47 @@ class BusinessService:
         )
         self._notify_company_decision(updated)
         return account_out({**updated, "role": "owner"})
+
+    # --- plan administration ----------------------------------------------
+    def get_entitlement(self, user: UserContext, business_id: str) -> EntitlementOut:
+        self.require_admin(user)
+        row = self.repository.entitlement_for(business_id)
+        if not row:
+            raise errors.not_found("business_entitlement", business_id)
+        return entitlement_out(row)
+
+    def set_entitlement(
+        self,
+        user: UserContext,
+        business_id: str,
+        plan: str,
+        status: str,
+        overrides: dict[str, Any] | None = None,
+    ) -> EntitlementOut:
+        self.require_admin(user)
+        try:
+            values = entitlement_values(plan, status=status)
+        except ValueError as exc:
+            raise errors.ApiError(
+                400,
+                "unknown_plan",
+                "Piano sconosciuto.",
+                details={"plans": plan_names()},
+            ) from exc
+        if not self.repository.get_account(business_id):
+            raise errors.not_found("business_account", business_id)
+        # Contract-specific caps (Enterprise) win over the catalogue defaults.
+        for key, value in (overrides or {}).items():
+            if key in values and value is not None:
+                values[key] = value
+        row = self.repository.upsert_entitlement(business_id, values)
+        self.repository.audit(
+            actor_user_id=str(user.user_id),
+            business_id=business_id,
+            action="plan_changed",
+            notes=plan,
+        )
+        return entitlement_out(row)
 
     def _notify_company_decision(self, account: dict[str, Any]) -> None:
         if not self.settings.email_configured:

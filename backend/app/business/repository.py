@@ -32,6 +32,11 @@ RESULT_COLUMNS = (
     "id,run_id,business_id,candidate_id,candidate_ref,score,rank,explanation,"
     "breakdown,is_demo,created_at"
 )
+ENTITLEMENT_COLUMNS = (
+    "business_id,plan,status,max_active_jobs,max_users,max_match_runs_month,"
+    "max_contacts_month,max_candidates_per_run,max_tailorings_month,"
+    "runs_used,contacts_used,tailorings_used,period_start"
+)
 
 
 class BusinessRepository:
@@ -63,6 +68,8 @@ class BusinessRepository:
                             "ApplyMeForBuisness/supabase/migrations/0002_candidate_search.sql",
                             "ApplyMeForBuisness/supabase/migrations/0003_business_matching.sql",
                             "ApplyMeForBuisness/supabase/migrations/0004_business_demo_seed.sql",
+                            "ApplyMeForBuisness/supabase/migrations/0005_business_plan_limits.sql",
+                            "ApplyMeForBuisness/supabase/migrations/0006_business_plan_catalog.sql",
                         ],
                     }
                 ),
@@ -150,6 +157,69 @@ class BusinessRepository:
             .eq("business_id", business_id)
         )
         return len(rows)
+
+    def active_jobs_count(self, business_id: str) -> int:
+        """Open positions count against the plan; archived ones do not."""
+        rows = self._rows(
+            self.client.table("business_job_drafts")
+            .select("id")
+            .eq("business_id", business_id)
+            .neq("status", "archived")
+        )
+        return len(rows)
+
+    # --- plan entitlements ------------------------------------------------
+    def entitlement_for(self, business_id: str) -> dict[str, Any] | None:
+        rows = self._rows(
+            self.client.table("business_entitlements")
+            .select(ENTITLEMENT_COLUMNS)
+            .eq("business_id", business_id)
+            .limit(1)
+        )
+        return rows[0] if rows else None
+
+    def create_entitlement(
+        self, business_id: str, plan: str, values: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Give a new company its conservative trial row, once."""
+        existing = self.entitlement_for(business_id)
+        if existing:
+            return existing
+        rows = self._rows(
+            self.client.table("business_entitlements").insert(
+                {"business_id": business_id, "plan": plan, **(values or {})}
+            )
+        )
+        return rows[0]
+
+    def upsert_entitlement(
+        self, business_id: str, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        rows = self._rows(
+            self.client.table("business_entitlements").upsert(
+                {"business_id": business_id, **values},
+                on_conflict="business_id",
+            )
+        )
+        return rows[0]
+
+    def _consume(self, function: str, business_id: str) -> dict[str, Any]:
+        """Call an atomic counter function and normalise its jsonb reply."""
+        response = self.client.rpc(
+            function, {"target_business_id": business_id}
+        ).execute()
+        data = response.data
+        if isinstance(data, dict):
+            return dict(data)
+        if isinstance(data, list) and data:
+            return dict(data[0])
+        return {"allowed": False, "reason": "no_entitlement"}
+
+    def consume_run(self, business_id: str) -> dict[str, Any]:
+        return self._consume("business_consume_run", business_id)
+
+    def consume_contact(self, business_id: str) -> dict[str, Any]:
+        return self._consume("business_consume_contact", business_id)
 
     def audit(
         self,
@@ -281,6 +351,18 @@ class BusinessRepository:
             )
         )
         return rows[0]
+
+    def latest_run(self, business_id: str, job_id: str) -> dict[str, Any] | None:
+        """The last run of a job, so the page shows the shortlist after a reload."""
+        rows = self._rows(
+            self.client.table("business_match_runs")
+            .select(RUN_COLUMNS)
+            .eq("business_id", business_id)
+            .eq("job_id", job_id)
+            .order("created_at", desc=True)
+            .limit(1)
+        )
+        return rows[0] if rows else None
 
     def get_run(self, business_id: str, run_id: str) -> dict[str, Any] | None:
         rows = self._rows(

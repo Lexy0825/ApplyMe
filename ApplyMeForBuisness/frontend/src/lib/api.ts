@@ -323,6 +323,10 @@ export function startMatch(jobId: string): Promise<MatchRun> {
   });
 }
 
+export function getLatestRun(jobId: string): Promise<MatchRun | null> {
+  return business<MatchRun | null>(`/job-drafts/${jobId}/match-runs`);
+}
+
 export function getRun(runId: string): Promise<MatchRun> {
   return business<MatchRun>(`/match-runs/${runId}`);
 }

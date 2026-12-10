@@ -134,9 +134,17 @@ export function usageSummary(item: UsageItem, resetsAt?: string): string {
 }
 
 /** Messaggio quando il limite è raggiunto: spiega perché e quando riparte. */
-export function limitReachedMessage(kind: UsageKind, item: UsageItem, resetsAt?: string): string {
+export function limitReachedMessage(
+  kind: UsageKind,
+  item: UsageItem,
+  resetsAt?: string,
+  credits?: UsageCredits,
+): string {
   if (isCreditKind(kind)) {
-    if (item.limit <= 0) {
+    // Tailoring e lettera non hanno una quota mensile propria: il tetto è il
+    // pool di crediti AI, non `item.limit` (che vale 0).
+    const creditLimit = credits?.limit ?? item.limit;
+    if (creditLimit <= 0) {
       return `Il piano Gratis non include crediti AI: ${usageNoun(
         kind,
         1,

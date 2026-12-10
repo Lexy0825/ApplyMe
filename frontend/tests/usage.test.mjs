@@ -12,6 +12,7 @@ import {
   dailyRemaining,
   isCreditKind,
   isDailyLimited,
+  limitReachedMessage,
   remaining,
   usageAllowsKind,
 } from "../src/lib/usage.ts";
@@ -71,4 +72,37 @@ test("without a credits field the credit tools are not blocked", () => {
 test("a missing usage payload never blocks the action", () => {
   assert.equal(usageAllowsKind(null, "search"), true);
   assert.equal(usageAllowsKind(undefined, "tailoring"), true);
+});
+
+test("search with monthly limit 0 and daily left is not reported as exhausted", () => {
+  // Regression: the "limit reached" note compared used with the monthly limit
+  // (0 = no monthly cap), so a search page with 0 searches claimed that the
+  // daily cap was reached. The note now follows usageAllowsKind, which is true.
+  assert.equal(remaining(base.items[0]), 0);
+  assert.equal(usageAllowsKind(withCredits(0), "search"), true);
+});
+
+test("the daily message appears only when the day is really spent", () => {
+  const message = limitReachedMessage(
+    "send",
+    base.items[1],
+    "2026-12-01T00:00:00Z",
+  );
+  assert.match(message, /limite giornaliero di 10 invii/);
+});
+
+test("credit messages use the credit pool, not the monthly item limit", () => {
+  const noCredits = limitReachedMessage("letter", base.items[3], undefined, {
+    used: 0,
+    limit: 0,
+    resets_at: "2026-12-01T00:00:00Z",
+  });
+  assert.match(noCredits, /non include crediti AI/);
+
+  const spent = limitReachedMessage("letter", base.items[3], undefined, {
+    used: 3,
+    limit: 3,
+    resets_at: "2026-12-01T00:00:00Z",
+  });
+  assert.match(spent, /Hai finito i crediti AI/);
 });

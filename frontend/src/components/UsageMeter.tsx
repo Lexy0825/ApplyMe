@@ -210,10 +210,12 @@ export function UsageBlockedNote({
   kind: UsageKind;
 }) {
   const item = findUsage(usage, kind);
-  if (!item || remaining(item) > 0) return null;
+  // Ricerca e invio non hanno un tetto mensile: 0 non significa "esaurito".
+  // La stessa regola del pulsante decide se mostrare la nota.
+  if (!item || usageAllowsKind(usage, kind)) return null;
   return (
     <Note tone="info" title="Limite della beta raggiunto">
-      {limitReachedMessage(kind, item, usage?.period.resets_at)}
+      {limitReachedMessage(kind, item, usage?.period.resets_at, usage?.credits)}
     </Note>
   );
 }

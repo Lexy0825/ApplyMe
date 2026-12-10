@@ -364,6 +364,11 @@ class QuestionnaireService:
         if job_id:
             query = query.eq("job_id", job_id)
         rows = self._rows(query)
+        refs = self._candidate_refs(business_id, rows)
+        for row in rows:
+            key = str(row.get("candidate_profile_id") or "")
+            if key:
+                row["candidate_ref"] = refs.get(key)
         titles: dict[str, str] = {}
         job_ids = {str(row["job_id"]) for row in rows if row.get("job_id")}
         if job_ids:
@@ -378,10 +383,36 @@ class QuestionnaireService:
             for row in rows
         ]
 
+    def _candidate_refs(
+        self, business_id: str, rows: list[dict[str, Any]]
+    ) -> dict[str, str]:
+        """Ref pseudonima per ogni profilo della shortlist di questi questionari."""
+        profile_ids = {
+            str(row["candidate_profile_id"])
+            for row in rows
+            if row.get("candidate_profile_id")
+        }
+        if not profile_ids:
+            return {}
+        candidates = self._rows(
+            self.client.table("business_match_candidates")
+            .select("candidate_id,candidate_ref")
+            .eq("business_id", business_id)
+            .in_("candidate_id", list(profile_ids))
+        )
+        refs: dict[str, str] = {}
+        for item in candidates:
+            refs.setdefault(
+                str(item.get("candidate_id") or ""), str(item.get("candidate_ref") or "")
+            )
+        return refs
+
     def detail(self, business_id: str, questionnaire_id: str) -> dict[str, Any]:
         row = self._by_id(business_id, questionnaire_id)
         if not row:
             raise errors.not_found("questionnaire", questionnaire_id)
+        refs = self._candidate_refs(business_id, [row])
+        row["candidate_ref"] = refs.get(str(row.get("candidate_profile_id") or ""))
         job_title = None
         if row.get("job_id"):
             job = self._job(business_id, str(row["job_id"]))

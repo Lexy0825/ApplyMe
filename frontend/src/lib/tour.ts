@@ -19,6 +19,12 @@ export interface TourContext {
 /** Onboarding and login: a tour here would cover the action it explains. */
 const APP_SKIP_PATHS = new Set(["/benvenuto", "/accedi"]);
 
+/**
+ * Link aperti da fuori (questionario del candidato, esercitazione): il tour
+ * porterebbe altrove e perderebbe la pagina. Chi apre il link deve rispondere.
+ */
+const APP_SKIP_PREFIXES = ["/questionario/", "/esercitati/"];
+
 export function pendingTourMode({
   hasSession,
   pathname,
@@ -26,7 +32,9 @@ export function pendingTourMode({
 }: TourContext): TourMode | null {
   if (!cookieReady) return null;
   if (!hasSession) return pathname === "/" ? "landing" : null;
-  return APP_SKIP_PATHS.has(pathname) ? null : "app";
+  if (APP_SKIP_PATHS.has(pathname)) return null;
+  if (APP_SKIP_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null;
+  return "app";
 }
 
 /** The mode to open now, or `null` when it was already seen. */

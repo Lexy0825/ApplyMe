@@ -115,6 +115,23 @@ test("a signed-in visitor gets the app tour, but not over onboarding or login", 
   );
 });
 
+test("the app tour stays off the links opened from outside", () => {
+  // Chi apre il questionario o l'esercitazione deve vedere quella pagina, non
+  // essere portato su /profilo dal primo passo del tour.
+  assert.equal(
+    pendingTourMode({ hasSession: true, pathname: "/questionario/abc123", cookieReady: true }),
+    null,
+  );
+  assert.equal(
+    pendingTourMode({ hasSession: true, pathname: "/esercitati/job-1", cookieReady: true }),
+    null,
+  );
+  assert.equal(
+    pendingTourMode({ hasSession: true, pathname: "/profilo", cookieReady: true }),
+    "app",
+  );
+});
+
 test("the landing tour opens on the first visit and not on the second", () => {
   cells.clear();
   const context = { hasSession: false, pathname: "/", cookieReady: true };

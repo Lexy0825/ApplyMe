@@ -79,6 +79,27 @@ def _validated_pdf(pdf_bytes: Any, settings: Any) -> bytes:
     return data
 
 
+def _cv_quota_error(
+    settings: Any, *, count: int, stored_bytes: int, extra_bytes: int
+) -> errors.ApiError:
+    """The per-user document quota, enforced by the backend, not only the UI."""
+    return errors.conflict(
+        (
+            f"Hai raggiunto il limite di {settings.max_cv_documents} CV attivi "
+            f"o di {settings.max_cv_storage_bytes // (1024 * 1024)} MB. "
+            "Elimina un CV prima di caricarne un altro."
+        ),
+        code="cv_quota_reached",
+        details={
+            "kind": "cv_documents",
+            "max_documents": settings.max_cv_documents,
+            "documents": count,
+            "max_bytes": settings.max_cv_storage_bytes,
+            "bytes": stored_bytes + max(0, extra_bytes),
+        },
+    )
+
+
 def _duplicate_error(document_id: str | None) -> errors.ApiError:
     details = {"document_id": document_id} if document_id else None
     return errors.conflict(
@@ -140,6 +161,17 @@ def create_upload_ticket(
     if payload.mime_type not in {"application/pdf"}:
         raise errors.bad_request("Solo PDF sono accettati come CV.")
 
+    stats = CvDocumentRepository(service, str(user.user_id)).active_stats()
+    if stats["count"] >= settings.max_cv_documents or (
+        stats["bytes"] + payload.byte_size > settings.max_cv_storage_bytes
+    ):
+        raise _cv_quota_error(
+            settings,
+            count=stats["count"],
+            stored_bytes=stats["bytes"],
+            extra_bytes=payload.byte_size,
+        )
+
     document_id = uuid4()
     bucket = _bucket(settings)
     path = f"{user.user_id}/{document_id}/{_safe_name(payload.filename)}"
@@ -193,6 +225,20 @@ def create_document(
         raise errors.bad_request("L'impronta del PDF non è valida.", code="invalid_pdf")
 
     repo = CvDocumentRepository(client, str(user.user_id))
+    stats = repo.active_stats()
+    if stats["count"] >= settings.max_cv_documents or (
+        stats["bytes"] + payload.byte_size > settings.max_cv_storage_bytes
+    ):
+        # The browser already pushed the bytes: a rejected registration must
+        # not leave the file behind.
+        remove_object(service, _bucket(settings), payload.storage_path)
+        raise _cv_quota_error(
+            settings,
+            count=stats["count"],
+            stored_bytes=stats["bytes"],
+            extra_bytes=payload.byte_size,
+        )
+
     duplicate = repo.find_by_sha(payload.sha256)
     if duplicate:
         # Il browser ha già caricato i byte per questo tentativo: senza questa

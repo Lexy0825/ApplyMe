@@ -78,14 +78,18 @@ class GroqProvider:
         api_key: str,
         model: str,
         base_url: str = "https://api.groq.com/openai/v1",
-        max_attempts: int = 3,
+        max_attempts: int = 1,
+        default_max_tokens: int = 1200,
     ) -> None:
         if not api_key:
             raise LLMError("GROQ_API_KEY is not configured.", code="provider_not_configured")
         self.api_key = api_key
         self.model = model
         self.base_url = base_url.rstrip("/")
-        self.max_attempts = max_attempts
+        # One attempt per call: the runner owns the retry budget, otherwise a
+        # transient error multiplied to 3 provider calls x 3 step attempts = 9.
+        self.max_attempts = max(1, int(max_attempts))
+        self.default_max_tokens = max(1, int(default_max_tokens))
         self.is_mock = False
 
     def complete_json(
@@ -95,10 +99,12 @@ class GroqProvider:
         user: str,
         schema_hint: str,
         timeout: float = 60.0,
+        max_tokens: int | None = None,
     ) -> LLMResult:
         payload = {
             "model": self.model,
             "temperature": 0.2,
+            "max_tokens": max(1, int(max_tokens or self.default_max_tokens)),
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system},

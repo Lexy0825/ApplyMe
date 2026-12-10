@@ -219,6 +219,34 @@ class CandidateVisibilityOut(BaseModel):
     message: str
 
 
+class EntitlementOut(BaseModel):
+    """The caps the service actually enforces for one company."""
+
+    plan: str
+    status: str
+    max_active_jobs: int
+    max_users: int
+    max_match_runs_month: int
+    max_contacts_month: int
+    max_candidates_per_run: int
+    max_tailorings_month: int = 0
+    runs_used: int = 0
+    contacts_used: int = 0
+    tailorings_used: int = 0
+
+
+class EntitlementUpdateRequest(BaseModel):
+    plan: str = Field(min_length=2, max_length=32)
+    status: Literal["active", "past_due", "suspended"] = "active"
+    # Enterprise is contractual: the admin can override single caps, never
+    # invent a plan that does not exist in the catalogue.
+    max_active_jobs: int | None = Field(default=None, ge=0)
+    max_users: int | None = Field(default=None, ge=0)
+    max_match_runs_month: int | None = Field(default=None, ge=0)
+    max_contacts_month: int | None = Field(default=None, ge=0)
+    max_candidates_per_run: int | None = Field(default=None, ge=1, le=500)
+
+
 class AdminCompanyOut(CompanyAccountOut):
     owner_user_id: UUID
     jobs_count: int = 0

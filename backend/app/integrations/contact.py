@@ -27,7 +27,10 @@ logger = get_logger("contact")
 
 MAX_BYTES = 1_500_000
 TIMEOUT_SECONDS = 8.0
-MAX_REDIRECTS = 3
+MAX_REDIRECTS = 2
+# Only web ports: a job page never needs 22, 5432 or an internal admin port.
+_ALLOWED_PORTS = {None, 80, 443}
+_PRIVATE_SUFFIXES = (".local", ".internal", ".localhost", ".home.arpa", ".lan", ".intranet")
 CACHE_TTL_SECONDS = 900
 CACHE_MAX_ENTRIES = 256
 _USER_AGENT = "ApplyMe/0.1 (+https://applyme.example; lettura annuncio)"
@@ -137,16 +140,47 @@ def _is_public_host(host: str) -> bool:
     return True
 
 
+def _checked_host(url: str) -> str:
+    """Validate scheme, credentials, port and host before any socket is opened."""
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ContactLookupError("URL non valido")
+    if parsed.username or parsed.password:
+        raise ContactLookupError("URL con credenziali")
+    hostname = parsed.hostname.lower()
+    if hostname.endswith(_PRIVATE_SUFFIXES) or hostname == "localhost":
+        raise ContactLookupError("host non pubblico")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ContactLookupError("porta non valida") from exc
+    if port not in _ALLOWED_PORTS:
+        raise ContactLookupError("porta non consentita")
+    # An IP literal is checked directly: resolving it would let a DNS answer
+    # decide whether a private address is public.
+    try:
+        literal = ipaddress.ip_address(hostname)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        if not literal.is_global or literal.is_multicast or literal.is_reserved:
+            raise ContactLookupError("host non pubblico")
+        return url
+    if not _is_public_host(hostname):
+        raise ContactLookupError("host non pubblico")
+    return url
+
+
 def _read_page(url: str) -> tuple[str, str]:
     """Scarica una pagina pubblica e restituisce (url finale, testo)."""
     current = url
     for _ in range(MAX_REDIRECTS + 1):
-        parsed = urlparse(current)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            raise ContactLookupError("URL non valido")
-        if not _is_public_host(parsed.hostname):
-            raise ContactLookupError("host non pubblico")
-        with httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=False) as client:
+        current = _checked_host(current)
+        # trust_env=False: a proxy from the environment must not route a public
+        # URL to an internal host.
+        with httpx.Client(
+            timeout=TIMEOUT_SECONDS, follow_redirects=False, trust_env=False
+        ) as client:
             with client.stream(
                 "GET",
                 current,

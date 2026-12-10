@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 
 from app.config import Settings
 from app.logging import get_logger
@@ -57,8 +59,16 @@ FIXTURE_SOURCES = frozenset({"indeed", "linkedin"})
 
 
 class SourceRegistry:
-    def __init__(self, adapters: dict[str, BaseSource]) -> None:
+    def __init__(
+        self,
+        adapters: dict[str, BaseSource],
+        *,
+        budget_seconds: float = 20.0,
+        max_workers: int = 4,
+    ) -> None:
         self._adapters = adapters
+        self.budget_seconds = max(0.1, float(budget_seconds))
+        self.max_workers = max(1, int(max_workers))
 
     def ids(self) -> list[str]:
         return sorted(self._adapters)
@@ -75,50 +85,109 @@ class SourceRegistry:
         *,
         source_ids: list[str] | None = None,
         timeout: float = 15.0,
+        budget_seconds: float | None = None,
     ) -> tuple[list[RawListing], list[SourceRunReport]]:
-        selected = source_ids or self.ids()
+        """Query every selected source in parallel under one wall-clock budget.
+
+        A sequential fan-out added one timeout per source: six sources at 15 s
+        meant a 90 s request. With a shared deadline the whole search is bounded
+        and a slow source is reported as ``source_timeout`` instead of blocking
+        the others.
+        """
+        selected = list(source_ids or self.ids())
         listings: list[RawListing] = []
         reports: list[SourceRunReport] = []
+        runnable: list[str] = []
         for source_id in selected:
-            adapter = self._adapters.get(source_id)
-            if adapter is None:
+            if self._adapters.get(source_id) is None:
                 reports.append(
                     SourceRunReport(
                         source_id=source_id, status="unavailable", error_code="source_not_found"
                     )
                 )
-                continue
-            started = time.perf_counter()
-            try:
-                found = adapter.search(query, timeout=timeout)
+            else:
+                runnable.append(source_id)
+        if not runnable:
+            return listings, reports
+
+        budget = max(0.1, float(budget_seconds or self.budget_seconds))
+        started_at = time.monotonic()
+        deadline = started_at + budget
+
+        def _fetch(source_id: str) -> tuple[list[RawListing], str, int]:
+            adapter = self._adapters[source_id]
+            remaining = max(0.1, deadline - time.monotonic())
+            began = time.perf_counter()
+            found = adapter.search(query, timeout=min(timeout, remaining))
+            return found, adapter.status(), int((time.perf_counter() - began) * 1000)
+
+        workers = max(1, min(self.max_workers, len(runnable)))
+        pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="source")
+        futures = {pool.submit(_fetch, source_id): source_id for source_id in runnable}
+        try:
+            for future, source_id in futures.items():
+                try:
+                    found, status, duration = future.result(
+                        timeout=max(0.1, deadline - time.monotonic())
+                    )
+                except FutureTimeout:
+                    logger.warning(
+                        "source_timeout", extra={"source": source_id, "budget": budget}
+                    )
+                    reports.append(
+                        SourceRunReport(
+                            source_id=source_id,
+                            status="failed",
+                            error_code="source_timeout",
+                            duration_ms=int(budget * 1000),
+                        )
+                    )
+                    continue
+                except SourceDisabled as exc:
+                    reports.append(
+                        SourceRunReport(
+                            source_id=source_id, status="disabled", error_code=exc.code
+                        )
+                    )
+                    continue
+                except SourceError as exc:
+                    logger.warning(
+                        "source_failed",
+                        extra={"source": source_id, "reason": str(exc)[:200]},
+                    )
+                    reports.append(
+                        SourceRunReport(
+                            source_id=source_id,
+                            status="failed",
+                            error_code=exc.code,
+                            duration_ms=max(0, int((time.monotonic() - started_at) * 1000)),
+                        )
+                    )
+                    continue
+                except Exception as exc:  # noqa: BLE001 - one source must not break the fan-out
+                    logger.warning(
+                        "source_crashed",
+                        extra={"source": source_id, "reason": exc.__class__.__name__},
+                    )
+                    reports.append(
+                        SourceRunReport(
+                            source_id=source_id, status="failed", error_code="source_failed"
+                        )
+                    )
+                    continue
                 listings.extend(found)
                 reports.append(
                     SourceRunReport(
                         source_id=source_id,
-                        status=adapter.status(),
+                        status=status,
                         listings=len(found),
-                        duration_ms=int((time.perf_counter() - started) * 1000),
+                        duration_ms=duration,
                     )
                 )
-            except SourceDisabled as exc:
-                reports.append(
-                    SourceRunReport(
-                        source_id=source_id, status="disabled", error_code=exc.code
-                    )
-                )
-            except SourceError as exc:
-                logger.warning(
-                    "source_failed",
-                    extra={"source": source_id, "reason": str(exc)[:200]},
-                )
-                reports.append(
-                    SourceRunReport(
-                        source_id=source_id,
-                        status="failed",
-                        error_code=exc.code,
-                        duration_ms=int((time.perf_counter() - started) * 1000),
-                    )
-                )
+        finally:
+            # A Python thread cannot be killed: the deadline stops the wait, the
+            # abandoned fetch ends on its own timeout.
+            pool.shutdown(wait=False, cancel_futures=True)
         return listings, reports
 
 
@@ -132,4 +201,8 @@ def build_registry(settings: Settings) -> SourceRegistry:
             logger.warning("unknown_source_ignored", extra={"source": source_id})
             continue
         adapters[source_id] = factory(settings)
-    return SourceRegistry(adapters)
+    return SourceRegistry(
+        adapters,
+        budget_seconds=settings.source_fanout_budget_seconds,
+        max_workers=settings.source_fanout_workers,
+    )

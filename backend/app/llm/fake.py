@@ -46,6 +46,7 @@ class FakeProvider:
         user: str,
         schema_hint: str,
         timeout: float = 60.0,
+        max_tokens: int | None = None,
     ) -> LLMResult:
         started = time.perf_counter()
         content = self._build(schema_hint, user)

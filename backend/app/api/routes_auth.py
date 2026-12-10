@@ -138,7 +138,11 @@ def logout(
     db: Annotated[SupabaseGateway, Depends(gateway)],
 ) -> Response:
     SupabaseAuthService(settings, db).sign_out(user.token)
-    revoke_token(user.token, float(user.claims.get("exp") or 0))
+    revoke_token(
+        user.token,
+        float(user.claims.get("exp") or 0),
+        client=db.service(),
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

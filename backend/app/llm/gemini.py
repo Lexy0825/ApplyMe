@@ -25,6 +25,7 @@ class GeminiProvider:
         user: str,
         schema_hint: str,
         timeout: float = 60.0,
+        max_tokens: int | None = None,
     ) -> LLMResult:
         raise LLMError(
             "The Gemini provider is not implemented yet. Set LLM_PROVIDER=groq or "

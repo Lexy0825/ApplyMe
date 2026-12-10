@@ -6,10 +6,11 @@ protected by RLS. It therefore works on every page of both frontends.
 
     APP_ENV=local uv run python scripts/seed_demo_account.py
 
-Credentials come from DEMO_ACCOUNT_EMAIL / DEMO_ACCOUNT_PASSWORD and default to
-the demo pair documented in account-demo.md. The script refuses to run against
-production unless DEMO_CONFIRM_PRODUCTION=true, because a published password
-lets anyone spend the owner's LLM credits.
+Credentials come from DEMO_ACCOUNT_EMAIL / DEMO_ACCOUNT_PASSWORD. There is no
+default password: a credential written in the repository is a published
+credential. The script refuses to run against production unless
+DEMO_CONFIRM_PRODUCTION=true, because a leaked demo password lets anyone spend
+the owner's LLM credits.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from app.config import get_settings  # noqa: E402
 from app.db.supabase import SupabaseGateway  # noqa: E402
 
 DEFAULT_EMAIL = "admin.example@mail.com"
-DEFAULT_PASSWORD = "Password@1234"
+MIN_PASSWORD_LENGTH = 16
 
 PROFILE = {
     "headline": "Sviluppo web, automazione e basi di cybersecurity",
@@ -95,7 +96,7 @@ def _find_user_id(client, email: str) -> str | None:
 def main() -> int:
     settings = get_settings()
     email = os.environ.get("DEMO_ACCOUNT_EMAIL", DEFAULT_EMAIL).strip().lower()
-    password = os.environ.get("DEMO_ACCOUNT_PASSWORD", DEFAULT_PASSWORD)
+    password = os.environ.get("DEMO_ACCOUNT_PASSWORD", "").strip()
 
     if not settings.service_role_configured:
         print("SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY sono obbligatorie.")
@@ -106,8 +107,12 @@ def main() -> int:
             "DEMO_CONFIRM_PRODUCTION=true."
         )
         return 3
-    if len(password) < 12:
-        print("La password demo deve avere almeno 12 caratteri.")
+    if len(password) < MIN_PASSWORD_LENGTH:
+        print(
+            "Imposta DEMO_ACCOUNT_PASSWORD con almeno "
+            f"{MIN_PASSWORD_LENGTH} caratteri: la password non è più scritta nel "
+            "repository né nella documentazione."
+        )
         return 4
 
     client = SupabaseGateway(settings).service()
@@ -120,7 +125,7 @@ def main() -> int:
         user_id = str(created.user.id)
         print(f"Creato utente demo {email} ({user_id}).")
     else:
-        # Keep the password in sync with the documented demo pair.
+        # Keep the account in sync with the password you chose in the environment.
         client.auth.admin.update_user_by_id(user_id, {"password": password})
         print(f"Utente demo già presente ({user_id}): password riallineata.")
 
@@ -197,7 +202,7 @@ def main() -> int:
         print("Creata 1 posizione demo per la ricerca candidati.")
 
     print(f"\nAccount demo pronto: {email}")
-    print("Apri il portale su /portal e accedi con la password demo documentata.")
+    print("Apri il portale su /portal e accedi con la password scelta in DEMO_ACCOUNT_PASSWORD.")
     return 0
 
 

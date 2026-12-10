@@ -33,6 +33,16 @@ class CvDocumentRepository(Repository):
             .limit(limit)
         )
 
+    def active_stats(self) -> dict[str, int]:
+        """Count and stored bytes of the user's active documents."""
+        rows = self._execute(
+            self._scope(self._table().select("byte_size")).eq("status", "active")
+        )
+        return {
+            "count": len(rows),
+            "bytes": sum(int(row.get("byte_size") or 0) for row in rows),
+        }
+
     def find_by_sha(self, sha256: str) -> dict[str, Any] | None:
         """Existing document for the same file, whatever its status: the
         unique (user_id, sha256) constraint makes re-upload a no-op."""

@@ -55,6 +55,11 @@ class LLMProvider(Protocol):
         user: str,
         schema_hint: str,
         timeout: float = 60.0,
+        max_tokens: int | None = None,
     ) -> LLMResult:
-        """Return a JSON object produced by the model."""
+        """Return a JSON object produced by the model.
+
+        ``max_tokens`` caps the generated tokens; the provider falls back to
+        its configured default so no call can run without a ceiling.
+        """
         ...

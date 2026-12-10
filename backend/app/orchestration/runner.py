@@ -7,6 +7,7 @@ records everything that happened.
 
 from __future__ import annotations
 
+import random
 import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -19,6 +20,7 @@ from app.config import Settings
 from app.core import errors
 from app.core.time import to_iso, utcnow
 from app.llm.base import LLMProvider
+from app.llm.pricing import estimate_cost_usd
 from app.logging import get_logger
 from app.models.enums import RunKind, RunState
 from app.orchestration.machine import (
@@ -307,7 +309,10 @@ class Orchestrator:
                     },
                 )
                 if exc.transient and attempt < max_attempts:
-                    time.sleep(min(1.5 * attempt, 6.0))
+                    # Jittered backoff, and the provider's Retry-After wins when
+                    # it sent one.
+                    delay = exc.retry_after or min(1.5 * attempt, 6.0)
+                    time.sleep(min(delay, 10.0) * random.uniform(0.75, 1.25))
                     continue
                 self.store.set_step(
                     run_id=run_id,
@@ -439,4 +444,33 @@ class Orchestrator:
 
     def _finalise(self, run_id: str) -> dict[str, Any]:
         """Return the run as it stands; approval gates deliberately stay open."""
-        return self._require_run(run_id)
+        run = self._require_run(run_id)
+        cost = self._run_cost(run_id)
+        if cost["tokens_in"] or cost["tokens_out"]:
+            logger.info("run_cost", extra={"run_id": run_id, **cost})
+            self.store.record_audit(
+                action="run_cost",
+                entity_type="agent_run",
+                entity_id=run_id,
+                metadata=cost,
+            )
+        return run
+
+    def _run_cost(self, run_id: str) -> dict[str, Any]:
+        """Sum the tokens recorded on each step and price them."""
+        tokens_in = 0
+        tokens_out = 0
+        for step in self.store.list_steps(run_id):
+            tokens_in += int(step.get("tokens_in") or 0)
+            tokens_out += int(step.get("tokens_out") or 0)
+        cost = estimate_cost_usd(
+            tokens_in,
+            tokens_out,
+            input_per_million=self.settings.llm_price_input_usd_per_million,
+            output_per_million=self.settings.llm_price_output_usd_per_million,
+        )
+        return {
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "cost_usd": cost,
+        }

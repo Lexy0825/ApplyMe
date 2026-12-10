@@ -24,6 +24,46 @@ def test_missing_api_key_is_a_configuration_error():
     assert info.value.code == "provider_not_configured"
 
 
+def test_payload_always_carries_a_max_tokens_ceiling(monkeypatch):
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        seen.update(json.loads(request.content))
+        return json_response(
+            {
+                "model": "served-model",
+                "choices": [{"message": {"content": "{}"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            }
+        )
+
+    install_fake_httpx(monkeypatch, handler)
+
+    provider(default_max_tokens=777).complete_json(system="s", user="u", schema_hint="{}")
+
+    assert seen["max_tokens"] == 777
+
+
+def test_call_can_lower_the_ceiling_for_one_request(monkeypatch):
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        seen.update(json.loads(request.content))
+        return json_response({"choices": [{"message": {"content": "{}"}}]})
+
+    install_fake_httpx(monkeypatch, handler)
+
+    provider(default_max_tokens=777).complete_json(
+        system="s", user="u", schema_hint="{}", max_tokens=300
+    )
+
+    assert seen["max_tokens"] == 300
+
+
 def test_successful_completion_parses_fenced_json(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path.endswith("/chat/completions")

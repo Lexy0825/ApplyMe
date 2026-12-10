@@ -59,13 +59,22 @@ def verifier(request: Request) -> TokenVerifier:
     return request.app.state.verifier
 
 
+def _revocation_client(db: SupabaseGateway) -> Any | None:
+    """Service client for the shared denylist, or None when not configured."""
+    try:
+        return db.service()
+    except Exception:  # noqa: BLE001 - unconfigured deployments use memory only
+        return None
+
+
 def require_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     token_verifier: Annotated[TokenVerifier, Depends(verifier)],
+    db: Annotated[SupabaseGateway, Depends(gateway)],
 ) -> UserContext:
     if credentials is None or not credentials.credentials:
         raise errors.unauthorized("Missing bearer token.")
-    if is_revoked(credentials.credentials):
+    if is_revoked(credentials.credentials, client=_revocation_client(db)):
         raise errors.unauthorized("Sessione revocata.")
     return token_verifier.verify(credentials.credentials)
 

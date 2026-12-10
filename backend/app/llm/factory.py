@@ -27,6 +27,7 @@ def build_llm(settings: Settings) -> LLMProvider:
             api_key=settings.groq_api_key,
             model=settings.groq_model,
             base_url=settings.groq_base_url,
+            default_max_tokens=settings.llm_max_output_tokens,
         )
 
     # auto
@@ -35,6 +36,7 @@ def build_llm(settings: Settings) -> LLMProvider:
             api_key=settings.groq_api_key,
             model=settings.groq_model,
             base_url=settings.groq_base_url,
+            default_max_tokens=settings.llm_max_output_tokens,
         )
     if settings.gemini_configured:
         return GeminiProvider(api_key=settings.gemini_api_key, model=settings.gemini_model)

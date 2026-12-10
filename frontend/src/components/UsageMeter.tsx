@@ -5,6 +5,7 @@ import {
   USAGE_LABELS,
   findUsage,
   formatResetDate,
+  creditsIncluded,
   creditsRemaining,
   dailyRemaining,
   isCreditKind,
@@ -77,10 +78,10 @@ export function UsagePanel({
         <Badge tone="marker">Beta</Badge>
       </div>
       <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-ink-soft">
-        Il piano beta è gratuito e ha un tetto mensile per ogni operazione
-        {reset ? `; i contatori si azzerano il ${reset}` : ""}. I limiti proteggono il
-        servizio dagli abusi: quando finisci gli utilizzi il pulsante si disattiva e ti
-        diciamo quando riparte.
+        Il piano beta è gratuito. Profilo, CV adattati e lettere hanno un limite
+        mensile{reset ? ` che si azzera il ${reset}` : ""}; ricerca e invio non hanno
+        un tetto mensile, solo un limite giornaliero anti-abuso. Quando finisci gli
+        utilizzi il pulsante si disattiva e ti diciamo quando riparte.
       </p>
 
       {loading ? (
@@ -101,23 +102,34 @@ export function UsagePanel({
         <div className="mt-5 space-y-5">
           {usage.credits ? (
             <div data-testid="usage-credits">
-              <UsageBar
-                item={{
-                  kind: "tailoring",
-                  used: usage.credits.used,
-                  limit: usage.credits.limit,
-                  daily_used: 0,
-                  daily_limit: 0,
-                }}
-                label="Crediti AI (tailoring e lettera)"
-              />
-              <p className="mt-1 text-[11.5px] text-ink-soft">
-                {usage.credits.used} di {usage.credits.limit} usati
-                {formatResetDate(usage.credits.resets_at)
-                  ? ` · si azzerano il ${formatResetDate(usage.credits.resets_at)}`
-                  : ""}
-                .
-              </p>
+              {creditsIncluded(usage) ? (
+                <>
+                  <UsageBar
+                    item={{
+                      kind: "tailoring",
+                      used: usage.credits.used,
+                      limit: usage.credits.limit,
+                      daily_used: 0,
+                      daily_limit: 0,
+                    }}
+                    label="Crediti AI (tailoring e lettera)"
+                  />
+                  <p className="mt-1 text-[11.5px] text-ink-soft">
+                    {usage.credits.used} di {usage.credits.limit} usati
+                    {formatResetDate(usage.credits.resets_at)
+                      ? ` · si azzerano il ${formatResetDate(usage.credits.resets_at)}`
+                      : ""}
+                    .
+                  </p>
+                </>
+              ) : (
+                // Un piano senza crediti non è un pool esaurito: 0 non si azzera.
+                <p className="text-[12.5px] leading-relaxed text-ink-soft">
+                  <span className="font-medium text-ink">Crediti AI</span>: non inclusi nel
+                  tuo piano. CV adattati e lettere richiedono un piano a pagamento;
+                  ricerca e invio restano gratuiti.
+                </p>
+              )}
             </div>
           ) : null}
           <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
@@ -159,6 +171,15 @@ export function UsageHint({
   kind: UsageKind;
 }) {
   if (isCreditKind(kind)) {
+    // 0 crediti inclusi non è "finito fino al mese prossimo": il piano non li prevede.
+    if (creditsIncluded(usage) === false) {
+      return (
+        <p className="text-[12px] text-ink-soft" data-testid={`usage-hint-${kind}`}>
+          Il tuo piano non include crediti AI: {usageNoun(kind, 1)} richiede un piano a
+          pagamento. Ricerca e invio restano gratuiti.
+        </p>
+      );
+    }
     const left = creditsRemaining(usage);
     if (left === null) return null;
     const reset = formatResetDate(usage?.credits?.resets_at ?? usage?.period.resets_at);

@@ -42,19 +42,19 @@ export default function Termini() {
       <h2>3. Piani, prezzi e pagamenti</h2>
       <ul>
         <li>
-          Durante la beta il servizio è gratuito: non ci sono piani a pagamento attivi.
-          Se in futuro introdurremo un piano a pagamento, prezzi e condizioni saranno
-          pubblicati su <Link to="/prezzi">/prezzi</Link> prima di poter acquistare; i
-          prezzi per i consumatori saranno comprensivi di IVA.
+          Il piano <strong>Free</strong> è gratuito e non richiede dati di pagamento. I piani
+          <strong> Plus</strong> e <strong>Premium</strong> sono mensili e i loro prezzi, comprensivi
+          di IVA, sono pubblicati su <Link to="/prezzi">/prezzi</Link> prima di poter acquistare.
         </li>
         <li>
-          Il <strong>Pacchetto</strong> e il <strong>Pass 30 giorni</strong> sono acquisti
-          singoli: non si rinnovano automaticamente e non richiedono disdetta.
+          Il <strong>Pass 30 giorni</strong> è un acquisto singolo: non si rinnova
+          automaticamente e non richiede disdetta. I piani mensili si chiudono quando vuoi e
+          restano attivi fino alla fine del periodo già pagato.
         </li>
         <li>
           Per enti e scuole valgono le licenze descritte su{" "}
-          <Link to="/business">/business</Link>, prezzate per utenti attivi con licenza. Le
-          licenze danno accesso al software: ApplyMe non fornisce candidati, contatti o
+          <Link to="/business">/business</Link>, con condizioni definite da un preventivo
+          dedicato. Le licenze danno accesso al software: ApplyMe non fornisce candidati, contatti o
           shortlist alle aziende, e gli enti non ricevono CV individuali senza consenso.
         </li>
         <li>

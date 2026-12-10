@@ -1,12 +1,15 @@
-import { Check, Info, Minus } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { buttonClass } from "../components/Button";
 import { LegalPage } from "../components/LegalPage";
 import { PageHeader } from "../components/PageHeader";
 import {
+  ALWAYS_FREE,
   CANDIDATE_COMPARISON,
   CANDIDATE_PLANS,
-  NOT_INCLUDED,
+  ONE_OFF_PASS,
+  PRICING_FAQS,
+  type CandidateComparisonRow,
 } from "../config/pricing";
 import { useAuth } from "../lib/auth";
 import { LEGAL_UPDATED } from "../lib/legal";
@@ -16,71 +19,107 @@ function Value({ value }: { value: string | boolean }) {
     return <Check size={16} aria-label="incluso" className="mx-auto text-ink" />;
   }
   if (value === false) {
-    return <Minus size={16} aria-label="non incluso" className="mx-auto text-ink-soft/70" />;
+    return <Minus size={16} aria-label="non incluso" className="mx-auto text-ink-soft/60" />;
   }
-  return <span className="tabular-nums">{value}</span>;
+  return <span className="whitespace-nowrap tabular-nums">{value}</span>;
 }
 
-/** Avviso della beta: deve leggersi subito, non essere una riga grigia. */
-function BetaNotice() {
+function Comparison() {
+  const cellsFor = (row: CandidateComparisonRow) => [row.free, row.plus, row.premium, row.pass];
+
   return (
-    <div className="flex gap-3 rounded-2xl border-2 border-pop/30 bg-pop-soft px-4 py-4 sm:px-5">
-      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-pop text-paper">
-        <Info size={17} aria-hidden />
-      </span>
-      <div className="min-w-0">
-        <p className="text-[14px] font-semibold text-ink">Beta gratuita</p>
-        <p className="mt-1 text-[13.5px] leading-relaxed text-ink-soft">
-          Oggi tutto è incluso nei limiti della beta. I prezzi qui sotto valgono dal lancio e
-          possono cambiare.
-        </p>
-      </div>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[560px] text-[13px]">
+        <thead>
+          <tr>
+            <th className="w-[38%] pb-3 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
+              Cosa include
+            </th>
+            {CANDIDATE_PLANS.map((plan) => (
+              <th
+                key={plan.id}
+                className="pb-3 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft"
+              >
+                {plan.name}
+              </th>
+            ))}
+            <th className="pb-3 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
+              Pass 30 gg
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {CANDIDATE_COMPARISON.map((row) => (
+            <tr key={row.label}>
+              <td className="border-t border-rule py-2.5 pr-4 text-ink-soft">{row.label}</td>
+              {cellsFor(row).map((value, index) => (
+                <td
+                  key={`${row.label}-${index}`}
+                  className="border-t border-rule px-2 py-2.5 text-center text-ink"
+                >
+                  <Value value={value} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
 function Plans() {
   return (
-    <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
+    <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
       {CANDIDATE_PLANS.map((plan) => (
         <article
           key={plan.id}
           className={
             plan.highlighted
-              ? "relative flex flex-col rounded-2xl border-2 border-ink bg-ink p-5 pt-6 text-paper shadow-[0_20px_45px_-28px_rgba(15,20,60,0.75)]"
-              : "flex flex-col rounded-2xl border border-rule-strong bg-surface p-5"
+              ? "flex flex-col rounded-2xl border border-ink bg-ink p-5 text-paper"
+              : "flex flex-col rounded-2xl border border-rule bg-surface p-5"
           }
         >
-          {plan.highlighted ? (
-            <span className="absolute -top-3 left-5 rounded-full bg-marker px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink">
-              Consigliato
-            </span>
-          ) : null}
-          <h2
-            className={
-              plan.highlighted
-                ? "!mt-0 !text-[12px] font-semibold uppercase tracking-[0.16em] !text-paper/70"
-                : "!mt-0 !text-[12px] font-semibold uppercase tracking-[0.16em] !text-ink-soft"
-            }
-          >
-            {plan.name}
-          </h2>
+          <div className="flex min-h-[20px] items-center justify-between gap-2">
+            <h2
+              className={
+                plan.highlighted
+                  ? "!mt-0 !text-[12px] font-semibold uppercase tracking-[0.16em] !text-paper/70"
+                  : "!mt-0 !text-[12px] font-semibold uppercase tracking-[0.16em] !text-ink-soft"
+              }
+            >
+              {plan.name}
+            </h2>
+            {plan.highlighted ? (
+              <span className="rounded-full bg-marker px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-ink">
+                Consigliato
+              </span>
+            ) : null}
+          </div>
+
+          <p className="mt-4 text-[32px] font-semibold leading-none tracking-[-0.03em] tabular-nums">
+            {plan.priceLabel}
+          </p>
           <p
             className={
               plan.highlighted
-                ? "mt-4 font-serif text-[34px] font-semibold leading-none tracking-[-0.03em] text-paper"
-                : "mt-4 font-serif text-[34px] font-semibold leading-none tracking-[-0.03em] text-ink"
+                ? "mt-2 text-[12px] text-paper/60"
+                : "mt-2 text-[12px] text-ink-soft"
             }
           >
-            {plan.priceLabel}
-          </p>
-          <p className={plan.highlighted ? "mt-1 text-[12px] text-paper/60" : "mt-1 text-[12px] text-ink-soft"}>
             {plan.period}
           </p>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.16em] opacity-60">
-            Cosa hai
+          <p
+            className={
+              plan.highlighted
+                ? "mt-4 text-[13px] leading-relaxed text-paper/75"
+                : "mt-4 text-[13px] leading-relaxed text-ink-soft"
+            }
+          >
+            {plan.tagline}
           </p>
-          <ul className="mt-2 flex-1 list-none space-y-2 !pl-0 text-[13px] leading-snug">
+
+          <ul className="mt-5 flex-1 list-none space-y-2.5 !pl-0 text-[13px] leading-snug">
             {plan.features.map((feature) => (
               <li key={feature} className="flex gap-2">
                 <Check
@@ -96,105 +135,133 @@ function Plans() {
               </li>
             ))}
           </ul>
-          {plan.credits === 0 ? (
-            <p className="mt-4 rounded-xl border border-alert/30 bg-alert-soft/40 px-3 py-2.5 text-[12px] leading-snug text-ink">
-              <strong className="font-semibold">Nessun credito AI gratuito.</strong> Adattamento del
-              CV e lettera richiedono un pacchetto: ricerca, profilo e invio restano gratuiti.
-            </p>
-          ) : null}
         </article>
       ))}
     </div>
   );
 }
 
-function Comparison() {
+function Pass() {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full table-fixed text-[12.5px] sm:text-[13.5px] [&_td]:px-2 [&_th]:px-2">
-        <thead>
-          <tr>
-            <th className="w-[38%]">Voce</th>
-            <th className="text-[11px]">
-              <span className="block text-center">Gratis</span>
-            </th>
-            <th className="text-[11px]">
-              <span className="block text-center">Pacchetto</span>
-            </th>
-            <th className="text-[11px]">
-              <span className="block text-center">Pass</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {CANDIDATE_COMPARISON.map((row) => (
-            <tr key={row.label}>
-              <td className="text-ink">{row.label}</td>
-              <td className="text-center tabular-nums">
-                <Value value={row.free} />
-              </td>
-              <td className="text-center tabular-nums">
-                <Value value={row.pack} />
-              </td>
-              <td className="text-center tabular-nums">
-                <Value value={row.pass} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className="rounded-2xl border border-pop/25 bg-pop-soft/60 p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-soft">
+            Una tantum · nessun rinnovo
+          </p>
+          <h2 className="!mt-2 !text-[20px] font-semibold tracking-[-0.015em] text-ink">
+            {ONE_OFF_PASS.name}
+          </h2>
+        </div>
+        <div className="text-right">
+          <p className="text-[28px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
+            {ONE_OFF_PASS.priceLabel}
+          </p>
+          <p className="mt-1.5 text-[12px] text-ink-soft">{ONE_OFF_PASS.period}</p>
+        </div>
+      </div>
+      <p className="mt-3 max-w-[62ch] text-[13.5px] leading-relaxed text-ink-soft">
+        {ONE_OFF_PASS.description}
+      </p>
+      <ul className="mt-4 grid list-none gap-2 !pl-0 text-[13px] leading-snug sm:grid-cols-2">
+        {ONE_OFF_PASS.features.map((feature) => (
+          <li key={feature} className="flex gap-2">
+            <Check size={15} aria-hidden className="mt-0.5 shrink-0 text-ink" />
+            <span className="text-ink-soft">{feature}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-function NotIncluded() {
+function AlwaysFree() {
   return (
-    <ul className="mt-3 grid list-none gap-2 !pl-0 text-[13px] leading-snug">
-      {NOT_INCLUDED.map((point) => (
-        <li key={point} className="flex gap-2">
-          <Minus size={15} aria-hidden className="mt-0.5 shrink-0 text-ink-soft" />
-          <span className="text-ink-soft">{point}</span>
-        </li>
-      ))}
-    </ul>
+    <section className="rounded-2xl border border-rule bg-surface p-5 sm:p-6">
+      <h2 className="!mt-0 !text-[16px] font-semibold text-ink">Sempre gratis, in ogni piano</h2>
+      <ul className="mt-3 grid list-none gap-2 !pl-0 text-[13px] leading-snug sm:grid-cols-2">
+        {ALWAYS_FREE.map((item) => (
+          <li key={item} className="flex gap-2">
+            <Check size={15} aria-hidden className="mt-0.5 shrink-0 text-ink" />
+            <span className="text-ink-soft">{item}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-/** Prezzi della sezione utenti: solo piani per chi cerca lavoro. */
 export default function Prezzi() {
   const { session } = useAuth();
 
   const content = (
-    <>
-      <BetaNotice />
+    <div className="space-y-10">
+      <div>
+        <Plans />
+        <p className="mt-4 text-[12.5px] leading-relaxed text-ink-soft">
+          Prezzi di lancio, IVA inclusa. I piani a pagamento non hanno ancora un pulsante di
+          acquisto: si attivano con il lancio, mentre il piano Free è già utilizzabile.
+        </p>
+      </div>
 
-      <Plans />
+      <Pass />
 
-      <p className="text-[12.5px] leading-relaxed text-ink-soft">
-        Ricerca, profilo, invio delle candidature e cancellazione dei dati sono gratuiti in tutti i
-        piani. Un credito copre un CV adattato o una lettera. I piani a pagamento non sono attivi
-        durante la beta, e il piano Gratis non include crediti AI.
-      </p>
+      <AlwaysFree />
 
-      <h2 className="!mt-10 text-[20px] font-semibold tracking-[-0.015em] text-ink">Confronto</h2>
-      <Comparison />
+      <section aria-labelledby="confronto">
+        <h2
+          id="confronto"
+          className="!mt-0 !text-[20px] font-semibold tracking-[-0.015em] text-ink"
+        >
+          Confronto
+        </h2>
+        <p className="mt-2 mb-4 max-w-[62ch] text-[13px] leading-relaxed text-ink-soft">
+          Ricerca e invio non hanno un tetto mensile di piano: valgono i limiti giornalieri
+          anti-abuso, uguali per tutti. I crediti AI sono mensili e si azzerano il primo del mese.
+        </p>
+        <Comparison />
+      </section>
 
-      <h2 className="!mt-10 text-[20px] font-semibold tracking-[-0.015em] text-ink">
-        Cosa non hai in nessun piano
-      </h2>
-      <NotIncluded />
+      <section aria-labelledby="domande">
+        <h2 id="domande" className="!mt-0 !text-[20px] font-semibold tracking-[-0.015em] text-ink">
+          Domande frequenti
+        </h2>
+        <div className="mt-3">
+          {PRICING_FAQS.map((faq) => (
+            <div key={faq.q} className="border-t border-rule py-4">
+              <h3 className="!mt-0 !text-[14.5px] font-semibold text-ink">{faq.q}</h3>
+              <p className="mt-1.5 max-w-[68ch] text-[13.5px] leading-relaxed text-ink-soft">
+                {faq.a}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {session ? null : (
-        <Link to="/iscriviti" className={buttonClass({ className: "inline-flex h-11 px-5" })}>
-          Crea l&apos;account
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to="/iscriviti" className={buttonClass({ className: "h-11 px-5" })}>
+            Crea l&apos;account gratis
+          </Link>
+          <span className="text-[12.5px] text-ink-soft">Nessuna carta richiesta.</span>
+        </div>
       )}
-    </>
+    </div>
   );
 
   if (!session) {
     return (
-      <LegalPage title="Prezzi" updated={LEGAL_UPDATED} showDraftNotice={false}>
+      <LegalPage
+        title="Prezzi"
+        updated={LEGAL_UPDATED}
+        showDraftNotice={false}
+        intro={
+          <>
+            Un piano Free per creare il profilo e provare il matching, due piani mensili per chi
+            cerca ogni giorno e un pass da 30 giorni per chi non vuole un abbonamento.
+          </>
+        }
+      >
         {content}
       </LegalPage>
     );
@@ -204,14 +271,14 @@ export default function Prezzi() {
     <>
       <PageHeader
         title="Prezzi"
-        description="I piani dell'area utenti: ricerca, profilo e invio delle candidature restano gratuiti in tutti i piani."
+        description="Il tuo piano, i limiti mensili e il pass da 30 giorni. Il piano Free resta attivo senza carta."
         actions={
           <Link to="/impostazioni" className={buttonClass({ variant: "secondary" })}>
             Vedi il tuo utilizzo
           </Link>
         }
       />
-      <div className="max-w-[1000px] space-y-6">{content}</div>
+      <div className="max-w-[1000px]">{content}</div>
     </>
   );
 }

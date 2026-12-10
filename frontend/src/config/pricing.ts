@@ -2,199 +2,160 @@
  * Fonte unica dei prezzi e dei contenuti commerciali.
  *
  * Regole: qui non ci sono pulsanti di acquisto e nessun prezzo dipende dal
- * numero di candidati raggiunti. I piani a pagamento sono indicativi: valgono
- * dal lancio e possono cambiare, come dice il banner della beta.
+ * numero di candidati raggiunti. I piani a pagamento aprono al lancio: le
+ * pagine mostrano il listino, non un carrello.
  */
 
 export interface CandidatePlan {
-  id: "free" | "pack" | "pass";
+  id: "free" | "plus" | "premium";
   name: string;
   priceLabel: string;
   priceEur: number;
   period: string;
-  credits: number;
   tagline: string;
   features: string[];
   highlighted?: boolean;
 }
 
-export interface CreditTool {
-  tool: string;
-  credits: number;
-  outcome: string;
-}
-
-export interface CoachingOffer {
-  id: string;
-  name: string;
-  priceLabel: string;
-  priceEur: number;
-  description: string;
-  status: "in arrivo";
-}
-
-export interface BusinessTier {
-  users: string;
-  priceLabel: string;
-  priceEur: number | null;
-  note: string;
-}
-
-export const BETA_BANNER =
-  "Beta gratuita: oggi tutto è incluso nei limiti. I prezzi qui sotto valgono dal lancio e possono cambiare.";
-
-/** Cosa resta gratis anche dopo il lancio: nessun credito, nessun piano. */
-export const ALWAYS_FREE = [
-  "Registrazione e accesso con email confermata",
-  "Caricamento del CV in PDF e profilo modificabile",
-  "Ricerca annunci dalle fonti pubbliche e ordinamento per affinità, con il punteggio spiegato",
-  "Dettaglio dell'annuncio e tracciamento delle candidature",
-  "Invio della candidatura (mittente ApplyMe, Reply-To è la tua email) oppure download dei PDF per inviare tu",
-  "Esportazione e cancellazione completa dei dati dalle impostazioni",
-];
-
-/** Ricerca e invio hanno solo limiti anti-abuso, mai un tetto di piano. */
-export const ANTI_ABUSE_NOTE =
-  "Ricerca e invio non consumano crediti: hanno solo un limite giornaliero anti-abuso, uguale per tutti i piani.";
-
-export const CREDIT_TOOLS: CreditTool[] = [
-  {
-    tool: "Adattamento del CV a un annuncio",
-    credits: 1,
-    outcome:
-      "Proposte di modifica su misura, una per una, con diff: accetti o rifiuti ogni riga.",
-  },
-  {
-    tool: "Lettera di presentazione",
-    credits: 1,
-    outcome: "Bozza modificabile, approvazione esplicita e PDF pronto da inviare.",
-  },
-];
-
-export const CANDIDATE_PLANS: CandidatePlan[] = [
-  {
-    id: "free",
-    name: "Gratis",
-    priceLabel: "0 €",
-    priceEur: 0,
-    period: "al mese",
-    credits: 0,
-    tagline: "Per cercare e candidarti senza pagare.",
-    features: [
-      "Tutto ciò che è sempre gratis",
-      "Nessun credito AI incluso",
-      "Nessuna carta richiesta",
-    ],
-  },
-  {
-    id: "pack",
-    name: "Pacchetto",
-    priceLabel: "4,90 €",
-    priceEur: 4.9,
-    period: "una volta",
-    credits: 5,
-    tagline: "Per una ricerca breve, senza abbonamento.",
-    features: [
-      "Tutto ciò che è sempre gratis",
-      "5 crediti AI",
-      "I crediti restano finché non li usi",
-    ],
-  },
-  {
-    id: "pass",
-    name: "Pass 30 giorni",
-    priceLabel: "12,90 €",
-    priceEur: 12.9,
-    period: "per 30 giorni",
-    credits: 40,
-    tagline: "Per chi cerca lavoro ogni giorno.",
-    features: [
-      "Tutto ciò che è sempre gratis",
-      "40 crediti AI",
-      "Validità 30 giorni dall'attivazione",
-    ],
-    highlighted: true,
-  },
-];
-
 export interface CandidateComparisonRow {
   label: string;
   free: string | boolean;
-  pack: string | boolean;
+  plus: string | boolean;
+  premium: string | boolean;
   pass: string | boolean;
 }
 
-/** Confronto numerico dei tre piani consumer: una riga per differenza reale. */
+export interface OneOffPass {
+  name: string;
+  priceLabel: string;
+  priceEur: number;
+  period: string;
+  description: string;
+  features: string[];
+}
+
+/**
+ * Piani consumer con i soli limiti che il backend applica:
+ * crediti AI 0/5/40 (ai_credits_free/pack/pass), 5 profilazioni al mese,
+ * 200 ricerche e 10 invii al giorno per tutti i piani.
+ */
+export const CANDIDATE_PLANS: CandidatePlan[] = [
+  {
+    id: "free",
+    name: "Free",
+    priceLabel: "0 €",
+    priceEur: 0,
+    period: "per sempre",
+    tagline: "Per creare il profilo e capire se il matching funziona per te.",
+    features: [
+      "Profilo professionale e CV analizzato",
+      "Matching con il punteggio spiegato",
+      "5 profilazioni del CV al mese",
+      "Ricerca e invio senza tetto mensile",
+      "Nessun credito AI: CV adattati e lettere restano a pagamento",
+    ],
+  },
+  {
+    id: "plus",
+    name: "Plus",
+    priceLabel: "9,90 €",
+    priceEur: 9.9,
+    period: "al mese · IVA inclusa",
+    tagline: "Per una ricerca attiva, con CV su misura per ogni annuncio.",
+    features: [
+      "Tutto ciò che è nel piano Free",
+      "5 crediti AI al mese",
+      "5 CV adattati o 5 lettere (1 credito ciascuno)",
+      "Crediti condivisi tra CV e lettere",
+      "I crediti non usati non si riportano al mese dopo",
+    ],
+    highlighted: true,
+  },
+  {
+    id: "premium",
+    name: "Premium",
+    priceLabel: "19,90 €",
+    priceEur: 19.9,
+    period: "al mese · IVA inclusa",
+    tagline: "Per chi cerca ogni giorno e adatta il CV a molti annunci.",
+    features: [
+      "Tutto ciò che è nel piano Plus",
+      "40 crediti AI al mese",
+      "Fino a 40 CV adattati o 40 lettere",
+      "Crediti condivisi tra CV e lettere",
+      "Stessi limiti giornalieri anti-abuso degli altri piani",
+    ],
+  },
+];
+
+export const ONE_OFF_PASS: OneOffPass = {
+  name: "Pass 30 giorni",
+  priceLabel: "19,90 €",
+  priceEur: 19.9,
+  period: "una volta · nessun rinnovo",
+  description:
+    "Trenta giorni con i crediti di Premium, pagati una volta sola. Chi cerca lavoro non resta abbonato per mesi: qui non c'è rinnovo automatico e non serve disdire.",
+  features: [
+    "40 crediti AI come Premium",
+    "Accesso di 30 giorni, senza rinnovo",
+    "Stessi limiti giornalieri degli altri piani",
+    "Si attiva con un pagamento singolo",
+  ],
+};
+
+/** Confronto numerico dei piani consumer: una riga per differenza reale. */
 export const CANDIDATE_COMPARISON: CandidateComparisonRow[] = [
-  { label: "Prezzo", free: "0 €", pack: "4,90 €", pass: "12,90 €" },
-  { label: "Crediti AI inclusi", free: "0", pack: "5 in totale", pass: "40 in 30 giorni" },
-  { label: "Quando scadono", free: "fine del mese", pack: "non scadono", pass: "dopo 30 giorni" },
-  { label: "Ricerca annunci e dettaglio", free: true, pack: true, pass: true },
-  { label: "Punteggio di affinità spiegato", free: true, pack: true, pass: true },
-  { label: "Invio candidature dall'app", free: true, pack: true, pass: true },
-  { label: "Esportazione e cancellazione dei dati", free: true, pack: true, pass: true },
-  { label: "Adattamento CV (costo per annuncio)", free: "1 credito", pack: "1 credito", pass: "1 credito" },
-  { label: "Lettera di presentazione (costo)", free: "1 credito", pack: "1 credito", pass: "1 credito" },
-  { label: "Acquisto di altri crediti nell'app", free: false, pack: false, pass: false },
-  { label: "Assistenza prioritaria", free: false, pack: false, pass: false },
+  { label: "Crediti AI al mese", free: "0", plus: "5", premium: "40", pass: "40" },
+  {
+    label: "CV adattati o lettere (1 credito ciascuno)",
+    free: "nessuno",
+    plus: "fino a 5",
+    premium: "fino a 40",
+    pass: "fino a 40",
+  },
+  { label: "Profilazioni del CV al mese", free: "5", plus: "5", premium: "5", pass: "5" },
+  { label: "Ricerche di annunci al giorno", free: "200", plus: "200", premium: "200", pass: "200" },
+  { label: "Invii di candidature al giorno", free: "10", plus: "10", premium: "10", pass: "10" },
+  { label: "Rinnovo", free: "nessuno", plus: "mensile", premium: "mensile", pass: "30 giorni" },
 ];
 
-/** Quello che nessun piano compra: serve a togliere aspettative sbagliate. */
-export const NOT_INCLUDED = [
-  "Visibilità alle aziende: qui nessuna azienda può cercarti.",
-  "Vendita dei tuoi dati o del CV.",
-  "Colloqui o assunzioni garantite: paghi gli strumenti, non un risultato.",
-  "Invio automatico: ogni candidatura parte con un tuo clic.",
-];
-
-export const COACHING_OFFERS: CoachingOffer[] = [
-  {
-    id: "worth",
-    name: "Quanto valgo?",
-    priceLabel: "9 €",
-    priceEur: 9,
-    description:
-      "Una lettura guidata della retribuzione rispetto al ruolo e al mercato italiano.",
-    status: "in arrivo",
-  },
-  {
-    id: "negotiation",
-    name: "Negotiation Kit",
-    priceLabel: "19 €",
-    priceEur: 19,
-    description: "Preparazione alla trattativa: argomenti, numeri e risposte alle obiezioni.",
-    status: "in arrivo",
-  },
+/** Cosa resta gratis in tutti i piani, anche senza credito AI. */
+export const ALWAYS_FREE = [
+  "Registrazione e accesso con email confermata",
+  "Caricamento del CV e profilo professionale modificabile",
+  "Ricerca annunci dalle fonti pubbliche e punteggio di affinità spiegato",
+  "Dettaglio dell'annuncio e tracciamento delle candidature",
+  "Esportazione e cancellazione completa dei dati",
 ];
 
 export const PRICING_FAQS = [
   {
-    q: "Devo pagare per vedere gli annunci o inviare?",
-    a: "No. Ricerca, dettaglio degli annunci e invio delle candidature restano gratuiti: hanno solo un limite giornaliero anti-abuso, uguale per tutti. I crediti AI servono unicamente per adattare il CV e scrivere la lettera.",
+    q: "Il piano Free richiede una carta?",
+    a: "No. Il piano Free non chiede dati di pagamento e non ha scadenze: crei il profilo, carichi il CV e usi il matching con il punteggio spiegato.",
   },
   {
-    q: "Cosa succede quando finisco i crediti AI?",
-    a: "Il pulsante dell'operazione a crediti si disattiva e la pagina dice quando il pool si azzera. Il lavoro già fatto resta nel tuo account: nessun CV, lettera o candidatura viene cancellato.",
+    q: "Perché c'è anche un pass da 30 giorni?",
+    a: "Perché una ricerca di lavoro dura poche settimane. Il Pass 30 giorni dà l'equivalente di Premium per un mese con un pagamento singolo: nessun rinnovo automatico, nessuna disdetta da ricordare.",
   },
   {
-    q: "Posso comprare altri crediti adesso?",
-    a: "No: durante la beta non c'è alcun pagamento e nessun pulsante di acquisto. I crediti extra vengono assegnati solo manualmente dall'assistenza, per casi specifici.",
+    q: "Cosa succede quando finisco i crediti?",
+    a: "CV adattati e lettere si fermano finché non arrivano nuovi crediti il mese successivo, o finché non passi a un piano superiore. Ricerca e invio restano disponibili entro i limiti giornalieri e nulla viene cancellato.",
   },
   {
-    q: "Posso creare più account per avere più crediti?",
-    a: "No. I limiti sono per persona: aprire account multipli per aggirarli è vietato dai termini di servizio e possiamo sospendere gli account coinvolti.",
+    q: "Quante candidature posso inviare?",
+    a: "Fino a 10 invii al giorno e 200 ricerche al giorno in tutti i piani: sono limiti anti-abuso, uguali per Free, Plus, Premium e Pass. Non esiste un tetto mensile di piano sulla ricerca o sull'invio.",
   },
   {
-    q: "I prezzi di questa pagina sono definitivi?",
-    a: "No. Sono indicativi: valgono dal lancio e possono cambiare. Prima di qualsiasi pagamento pubblicheremo prezzo, condizioni e diritto di recesso di 14 giorni per i consumatori.",
+    q: "I prezzi sono definitivi?",
+    a: "Sono prezzi di lancio. Prima di attivare i piani a pagamento pubblichiamo condizioni e diritto di recesso e comunichiamo eventuali variazioni con almeno 30 giorni di preavviso.",
   },
   {
-    q: "ApplyMe vende candidati o shortlist alle aziende?",
-    a: "No. Non forniamo candidati, contatti o shortlist alle aziende, e non c'è un catalogo di CV. Le licenze per enti e scuole riguardano solo il software per i propri utenti.",
+    q: "I piani si possono disdire?",
+    a: "Sì. Plus e Premium sono mensili e si chiudono quando vuoi: restano attivi fino alla fine del mese già pagato. Il Pass 30 giorni scade da solo e non rinnova.",
   },
 ];
 
-/** Enti e scuole: prezzi per utenti attivi con licenza, non per candidati. */
+/** Enti, scuole e agenzie: condizioni definite con un preventivo dedicato. */
 export const BUSINESS_ELIGIBILITY = [
   "Università e ITS",
   "Scuole superiori e istituti professionali",
@@ -209,22 +170,8 @@ export const BUSINESS_INCLUDES = [
   "Supporto all'attivazione e materiali per orientare gli utenti",
 ];
 
-export const BUSINESS_IN_DEVELOPMENT = [
-  "Report di placement per corso di studi (in sviluppo)",
-  "Esportazione aggregata per finanziamenti e bandi (in sviluppo)",
-];
-
-export const BUSINESS_TIERS: BusinessTier[] = [
-  { users: "Fino a 100 utenti", priceLabel: "290 €/mese", priceEur: 290, note: "licenza annuale" },
-  { users: "Fino a 500 utenti", priceLabel: "590 €/mese", priceEur: 590, note: "licenza annuale" },
-  {
-    users: "Fino a 2.000 utenti",
-    priceLabel: "1.190 €/mese",
-    priceEur: 1190,
-    note: "licenza annuale",
-  },
-  { users: "Oltre 2.000 utenti", priceLabel: "Contattaci", priceEur: null, note: "preventivo" },
-];
+export const BUSINESS_PRICING_NOTE =
+  "Per enti, scuole e agenzie non c'è un prezzo a utente pubblicato: le condizioni si definiscono con un preventivo dedicato, in base al numero di persone da attivare e ai moduli richiesti.";
 
 export const BUSINESS_POSITIONING =
   "ApplyMe non fornisce candidati né shortlist alle aziende: le licenze danno accesso al software, non a persone da contattare.";

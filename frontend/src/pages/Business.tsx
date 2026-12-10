@@ -6,10 +6,8 @@ import { Note } from "../components/Note";
 import {
   BUSINESS_ELIGIBILITY,
   BUSINESS_INCLUDES,
-  BUSINESS_IN_DEVELOPMENT,
   BUSINESS_POSITIONING,
-  BUSINESS_TIERS,
-  BETA_BANNER,
+  BUSINESS_PRICING_NOTE,
 } from "../config/pricing";
 import { api } from "../lib/api";
 import { describeFailure } from "../lib/errors";
@@ -83,7 +81,12 @@ export default function Business() {
     <LegalPage
       title="Enti e scuole"
       updated={LEGAL_UPDATED}
-      intro={<>{BETA_BANNER}</>}
+      intro={
+        <>
+          Licenze del software per università, ITS, scuole, career service e agenzie per il lavoro.
+          Le condizioni si definiscono con un preventivo dedicato.
+        </>
+      }
     >
       <section aria-labelledby="chi-puo" className="rounded-2xl border border-rule bg-surface p-5">
         <h2 id="chi-puo" className="!mt-0 !text-[16px] !font-semibold">
@@ -109,42 +112,12 @@ export default function Business() {
         La dashboard mostra solo dati aggregati. Nessun CV individuale è visibile a un ente
         senza il consenso esplicito della persona interessata.
       </p>
-      <div className="mt-3 rounded-xl border border-dashed border-rule-strong bg-surface px-4 py-3">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
-          In sviluppo
-        </p>
-        <ul className="mt-1.5 space-y-1 text-[12.5px] leading-relaxed text-ink-soft">
-          {BUSINESS_IN_DEVELOPMENT.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>
-
-      <h2>Prezzi per utenti attivi con licenza</h2>
+      <h2>Prezzi</h2>
+      <p>{BUSINESS_PRICING_NOTE}</p>
       <p>
-        Il prezzo dipende dagli utenti attivi con licenza, non dal numero di candidati
-        raggiunti: non vendiamo candidati.
+        Il prezzo dipende dalle persone da attivare, non dal numero di candidati raggiunti: non
+        vendiamo candidati.
       </p>
-      <div className="overflow-x-auto">
-        <table className="min-w-[420px]">
-          <thead>
-            <tr>
-              <th>Utenti attivi</th>
-              <th>Prezzo indicativo</th>
-              <th>Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {BUSINESS_TIERS.map((tier) => (
-              <tr key={tier.users}>
-                <td className="text-ink">{tier.users}</td>
-                <td>{tier.priceLabel}</td>
-                <td>{tier.note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       <div className="mt-4 rounded-xl border-2 border-ink bg-ink px-4 py-3 text-paper">
         <p className="text-[13px] leading-relaxed">{BUSINESS_POSITIONING}</p>
       </div>

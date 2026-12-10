@@ -12,24 +12,13 @@ import { readCookieConsent, COOKIE_CHANGE_EVENT } from "./CookieBanner";
 import { tourToAutoStart, type TourMode } from "../lib/tour";
 import { Tour, type TourStep } from "./Tour";
 
+// La home è la scelta a due pannelli: un solo passo, sul pannello di sinistra.
 const LANDING_STEPS: TourStep[] = [
   {
-    id: "hero",
-    title: "Prepara, decidi tu",
-    body: "ApplyMe legge il CV, cerca annunci e prepara CV e lettera per una posizione. Nessuna candidatura parte senza il tuo comando.",
-    target: '[data-tour="landing-hero"]',
-  },
-  {
-    id: "passi",
-    title: "Quattro passaggi",
-    body: "Carica il CV, controlla il profilo, scegli un annuncio con il punteggio spiegato, approva le modifiche una per una.",
-    target: '[data-tour="landing-passi"]',
-  },
-  {
-    id: "dati",
-    title: "I tuoi dati",
-    body: "Puoi esportare o cancellare tutto dalle impostazioni. Niente invii automatici e niente scraping aggressivo.",
-    target: '[data-tour="landing-dati"]',
+    id: "scelta",
+    title: "Due percorsi, una scelta",
+    body: "A sinistra entri se cerchi lavoro: CV, annunci compatibili e candidature decise da te. A destra c'è ApplyMe for Business, per aziende e società.",
+    target: '[data-tour="landing-scelta"]',
   },
 ];
 

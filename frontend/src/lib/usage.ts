@@ -86,6 +86,21 @@ export function isCreditKind(kind: UsageKind): boolean {
   return kind === "tailoring" || kind === "letter";
 }
 
+/**
+ * Il piano include un pool di crediti?
+ *
+ * `false` significa che il piano non prevede crediti (Free): non è un pool
+ * esaurito, quindi non ha senso dire "si azzerano il primo del mese". `null`
+ * arriva da un backend che non espone ancora i crediti.
+ */
+export function creditsIncluded(
+  usage: UsageResponse | null | undefined,
+): boolean | null {
+  const credits = usage?.credits;
+  if (!credits) return null;
+  return credits.limit > 0;
+}
+
 /** Crediti residui, o null se il backend non li espone ancora. */
 export function creditsRemaining(
   usage: UsageResponse | null | undefined,
@@ -145,10 +160,10 @@ export function limitReachedMessage(
     // pool di crediti AI, non `item.limit` (che vale 0).
     const creditLimit = credits?.limit ?? item.limit;
     if (creditLimit <= 0) {
-      return `Il piano Gratis non include crediti AI: ${usageNoun(
+      return `Il tuo piano non include crediti AI: ${usageNoun(
         kind,
         1,
-      )} richiede un pacchetto. Ricerca e invio restano gratuiti.`;
+      )} richiede un piano a pagamento. Ricerca e invio restano gratuiti.`;
     }
     const reset = formatResetDate(resetsAt);
     return `Hai finito i crediti AI di questo mese. Si azzerano il 1° del mese${

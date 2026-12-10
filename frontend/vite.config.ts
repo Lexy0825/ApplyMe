@@ -69,6 +69,15 @@ function htaccessFile(headers: [string, string][]): string {
   ].join("\n");
 }
 
+function metaCsp(csp: string): string {
+  // `frame-ancestors` vale solo come header HTTP: dentro un meta il browser lo
+  // ignora e scrive un errore in console. Nell'header resta.
+  return csp
+    .split("; ")
+    .filter((directive) => !directive.startsWith("frame-ancestors"))
+    .join("; ");
+}
+
 function securityHeaders(csp: string, pages = false): Plugin {
   return {
     name: "applyme-security-headers",
@@ -80,7 +89,7 @@ function securityHeaders(csp: string, pages = false): Plugin {
         : '  <meta name="referrer" content="no-referrer" />\n';
       return html.replace(
         "</head>",
-        `  <meta http-equiv="Content-Security-Policy" content="${csp}" />\n${referrer}</head>`,
+        `  <meta http-equiv="Content-Security-Policy" content="${metaCsp(csp)}" />\n${referrer}</head>`,
       );
     },
     generateBundle() {
